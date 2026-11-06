@@ -190,6 +190,12 @@ public class ChatAttachAlertLocationLayout extends ChatAttachAlert.AttachAlertLa
         void didSelectLocation(TLRPC.MessageMedia location, int live, boolean notify, int scheduleDate, long payStars);
     }
 
+    // forkgram-classic: 12.1.1 ChatAttachAlert constructed without the
+    // allowLiveLocation flag — default to true.
+    public ChatAttachAlertLocationLayout(ChatAttachAlert alert, Context context, Theme.ResourcesProvider resourcesProvider) {
+        this(alert, context, resourcesProvider, true);
+    }
+
     public ChatAttachAlertLocationLayout(ChatAttachAlert alert, Context context, Theme.ResourcesProvider resourcesProvider, boolean allowLiveLocation) {
         super(alert, context, resourcesProvider);
         AndroidUtilities.fixGoogleMapsBug();
@@ -449,7 +455,10 @@ public class ChatAttachAlertLocationLayout extends ChatAttachAlert.AttachAlertLa
         adapter.setUpdateRunnable(this::updateClipView);
         adapter.setMyLocationDenied(locationDenied, askedForLocation);
         listView.setVerticalScrollBarEnabled(false);
-        listView.setSections();
+        // [classic] #13: drop the redesign's inset rounded-card list (setSections() applies a
+        // dp(12) horizontal inset + card backgrounds to every row). Classic (11.9.5.0) used a plain
+        // edge-to-edge list, so the location rows sit tight to the left like the now-fixed Files tab.
+        // listView.setSections();
         listView.setLayoutManager(layoutManager = new FillLastLinearLayoutManager(context, LinearLayoutManager.VERTICAL, false, 0, listView) {
             @Override
             protected void calculateExtraLayoutSpace(@NonNull RecyclerView.State state, @NonNull int[] extraLayoutSpace) {
@@ -668,7 +677,9 @@ public class ChatAttachAlertLocationLayout extends ChatAttachAlert.AttachAlertLa
         mapViewClip.addView(markerImageView, LayoutHelper.createFrame(28, 48, Gravity.TOP | Gravity.CENTER_HORIZONTAL));
 
         searchListView = new RecyclerListView(context, resourcesProvider);
-        searchListView.setSections(true);
+        // [classic] #13: drop the redesign's inset rounded-card list (see note above; also covers
+        // the location search-results list so it stays edge-to-edge like classic 11.9.5.0).
+        // searchListView.setSections(true);
         searchListView.setClipToPadding(false);
         searchListView.setVisibility(GONE);
         searchListView.setLayoutManager(new LinearLayoutManager(context, LinearLayoutManager.VERTICAL, false));
@@ -1135,7 +1146,7 @@ public class ChatAttachAlertLocationLayout extends ChatAttachAlert.AttachAlertLa
 
     /** The picker of a story's or a business' location has no tabs. */
     private boolean hasTabs() {
-        return parentAlert.buttonsRecyclerViewWrapper != null && parentAlert.buttonsRecyclerViewWrapper.getVisibility() != GONE;
+        return parentAlert.buttonsRecyclerView != null && parentAlert.buttonsRecyclerView.getVisibility() != GONE;
     }
 
     private int getDefaultBottomInset() {

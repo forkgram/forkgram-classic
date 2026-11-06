@@ -23,6 +23,8 @@ import android.content.Context;
 import android.content.Intent;
 import android.graphics.Canvas;
 import android.graphics.Paint;
+import android.graphics.drawable.ColorDrawable; // [classic] #27: classic flat section shadows.
+import android.graphics.drawable.Drawable; // [classic] #27: classic flat section shadows.
 import android.os.Build;
 import android.os.Bundle;
 import android.os.Vibrator;
@@ -89,6 +91,7 @@ import org.telegram.ui.Components.AnimatedEmojiDrawable;
 import org.telegram.ui.Components.AvatarDrawable;
 import org.telegram.ui.Components.BackupImageView;
 import org.telegram.ui.Components.BulletinFactory;
+import org.telegram.ui.Components.CombinedDrawable; // [classic] #27: classic flat section shadows.
 import org.telegram.ui.Components.CubicBezierInterpolator;
 import org.telegram.ui.Components.EditTextBoldCursor;
 import org.telegram.ui.Components.EditTextEmoji;
@@ -100,7 +103,6 @@ import org.telegram.ui.Components.RLottieDrawable;
 import org.telegram.ui.Components.RadialProgressView;
 import org.telegram.ui.Components.Reactions.ChatCustomReactionsEditActivity;
 import org.telegram.ui.Components.Reactions.ReactionsUtils;
-import org.telegram.ui.Components.SectionsScrollView;
 import org.telegram.ui.Components.SizeNotifierFrameLayout;
 import org.telegram.ui.Components.UndoView;
 import org.telegram.ui.Stars.BotStarsActivity;
@@ -138,7 +140,6 @@ public class ChatEditActivity extends BaseFragment implements ImageUpdater.Image
     private ImageUpdater imageUpdater;
     private EditTextEmoji nameTextView;
     private LinearLayout linearLayout;
-    private SectionsScrollView scrollView;
 
     private LinearLayout settingsContainer;
     private EditTextBoldCursor descriptionTextView;
@@ -665,13 +666,12 @@ public class ChatEditActivity extends BaseFragment implements ImageUpdater.Image
         sizeNotifierFrameLayout.setOnTouchListener((v, event) -> true);
         fragmentView = sizeNotifierFrameLayout;
 
-        LinearLayout linearLayout1 = linearLayout = new SectionsScrollView.SectionsLinearLayout(context);
-
-        scrollView = new SectionsScrollView(context, linearLayout, resourceProvider, false);
+        // [classic] #27: plain scroll content per 11.9.5.0 — no SectionsScrollView card insets/rounding.
+        ScrollView scrollView = new ScrollView(context);
         scrollView.setFillViewport(true);
-        scrollView.setDrawBackground(true);
         sizeNotifierFrameLayout.addView(scrollView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT));
 
+        LinearLayout linearLayout1 = linearLayout = new LinearLayout(context);
         scrollView.addView(linearLayout1, new ScrollView.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
         linearLayout1.setOrientation(LinearLayout.VERTICAL);
@@ -801,6 +801,7 @@ public class ChatEditActivity extends BaseFragment implements ImageUpdater.Image
 
         settingsContainer = new LinearLayout(context);
         settingsContainer.setOrientation(LinearLayout.VERTICAL);
+        settingsContainer.setBackgroundColor(Theme.getColor(Theme.key_windowBackgroundWhite)); // [classic] #27: flat full-width section.
         linearLayout1.addView(settingsContainer, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
 
         if (currentUser != null || ChatObject.canChangeChatInfo(currentChat)) {
@@ -1185,7 +1186,13 @@ public class ChatEditActivity extends BaseFragment implements ImageUpdater.Image
         }
 
         if (locationCell != null || /*signCell != null ||*/ historyCell != null || typeCell != null || linkedCell != null || forumsCell != null) {
-            settingsSectionCell = new TextInfoPrivacyCell(context, 12, resourceProvider);
+            // [classic] #27: classic grey-divider shadow between sections instead of the transparent card gap.
+            settingsSectionCell = new TextInfoPrivacyCell(context);
+            Drawable shadowDrawable = Theme.getThemedDrawable(context, R.drawable.greydivider, Theme.getColor(Theme.key_windowBackgroundGrayShadow, getResourceProvider()));
+            Drawable background = new ColorDrawable(getThemedColor(Theme.key_windowBackgroundGray));
+            CombinedDrawable combinedDrawable = new CombinedDrawable(background, shadowDrawable, 0, 0);
+            combinedDrawable.setFullsize(true);
+            settingsSectionCell.setBackground(combinedDrawable);
             if (forumsCell != null) {
                 settingsSectionCell.setText(getString(R.string.ForumToggleDescription));
             } else if (/*signCell != null*/ false) {
@@ -1198,6 +1205,7 @@ public class ChatEditActivity extends BaseFragment implements ImageUpdater.Image
 
         infoContainer = new LinearLayout(context);
         infoContainer.setOrientation(LinearLayout.VERTICAL);
+        infoContainer.setBackgroundColor(Theme.getColor(Theme.key_windowBackgroundWhite)); // [classic] #27: flat full-width section.
         linearLayout1.addView(infoContainer, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
 
         if (currentChat != null) {
@@ -1401,7 +1409,7 @@ public class ChatEditActivity extends BaseFragment implements ImageUpdater.Image
                 linearLayout1.addView(infoSectionCell, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
             }
         } else if (currentUser != null) {
-            botInfoCell = new TextInfoPrivacyCell(context, 12, resourceProvider);
+            botInfoCell = new TextInfoPrivacyCell(context); // [classic] #27: classic full-width info cell.
             String str = getString(R.string.BotManageInfo);
             SpannableString span = SpannableString.valueOf(str);
             int index = str.indexOf("@BotFather");
@@ -1419,6 +1427,7 @@ public class ChatEditActivity extends BaseFragment implements ImageUpdater.Image
                     }
                 }, index, index + 10, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
             }
+            botInfoCell.setBackground(Theme.getThemedDrawableByKey(getContext(), R.drawable.greydivider_bottom, Theme.key_windowBackgroundGrayShadow)); // [classic] #27: classic shadow bg.
             botInfoCell.setText(span);
             linearLayout1.addView(botInfoCell, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
 
@@ -1429,8 +1438,9 @@ public class ChatEditActivity extends BaseFragment implements ImageUpdater.Image
             linearLayout1.addView(verifyCell, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
             verifyCell.setOnClickListener(v -> BotVerifySheet.openVerify(currentAccount, userId, userInfo.bot_info.verifier_settings));
 
-            verifyInfoCell = new TextInfoPrivacyCell(context, 12, resourceProvider);
+            verifyInfoCell = new TextInfoPrivacyCell(context); // [classic] #27: classic full-width info cell.
             verifyInfoCell.setFixedSize(12);
+            verifyInfoCell.setBackground(Theme.getThemedDrawableByKey(getContext(), R.drawable.greydivider_bottom, Theme.key_windowBackgroundGrayShadow)); // [classic] #27: classic shadow bg.
             linearLayout1.addView(verifyInfoCell, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
 
             verifyCell.setVisibility(userInfo != null && userInfo.bot_info != null && userInfo.bot_info.verifier_settings != null ? View.VISIBLE : View.GONE);
@@ -1440,6 +1450,7 @@ public class ChatEditActivity extends BaseFragment implements ImageUpdater.Image
 
                 balanceContainer = new LinearLayout(context);
                 balanceContainer.setOrientation(LinearLayout.VERTICAL);
+                balanceContainer.setBackgroundColor(Theme.getColor(Theme.key_windowBackgroundWhite)); // [classic] #27: flat full-width section.
                 linearLayout1.addView(balanceContainer, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
 
                 HeaderCell headerCell = new HeaderCell(context);
@@ -1499,8 +1510,8 @@ public class ChatEditActivity extends BaseFragment implements ImageUpdater.Image
                 }
                 starsBalanceCell.setVisibility(c.botHasStars(userId) ? View.VISIBLE : View.GONE);
 
-                TextInfoPrivacyCell gap = new TextInfoPrivacyCell(context, 12, getResourceProvider());
-                gap.setFixedSize(12);
+                TextInfoPrivacyCell gap = new TextInfoPrivacyCell(context, getResourceProvider()); // [classic] #27: classic shadow gap.
+                gap.setBackground(Theme.getThemedDrawableByKey(context, R.drawable.greydivider_bottom, Theme.key_windowBackgroundGrayShadow));
                 gap.setTag(R.id.fit_width_tag, 1);
                 linearLayout1.addView(gap, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 12));
 
@@ -1588,6 +1599,7 @@ public class ChatEditActivity extends BaseFragment implements ImageUpdater.Image
 
         if (currentChat != null && currentChat.creator) {
             deleteContainer = new FrameLayout(context);
+            deleteContainer.setBackgroundColor(Theme.getColor(Theme.key_windowBackgroundWhite)); // [classic] #27: flat full-width section.
             linearLayout1.addView(deleteContainer, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
 
             deleteCell = new TextSettingsCell(context);
@@ -1614,6 +1626,7 @@ public class ChatEditActivity extends BaseFragment implements ImageUpdater.Image
             });
 
             deleteInfoCell = new ShadowSectionCell(context);
+            deleteInfoCell.setBackground(Theme.getThemedDrawableByKey(context, R.drawable.greydivider_bottom, Theme.key_windowBackgroundGrayShadow)); // [classic] #27: classic shadow bg.
             linearLayout1.addView(deleteInfoCell, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
         }
 
@@ -2646,10 +2659,17 @@ public class ChatEditActivity extends BaseFragment implements ImageUpdater.Image
     public ArrayList<ThemeDescription> getThemeDescriptions() {
         ArrayList<ThemeDescription> themeDescriptions = new ArrayList<>();
 
-        ThemeDescription.ThemeDescriptionDelegate cellDelegate = this::cellDelegateThemeColors;
+        ThemeDescription.ThemeDescriptionDelegate cellDelegate = () -> {
+            if (avatarImage != null) {
+                avatarImage.invalidate();
+            }
+        };
 
 
-//        themeDescriptions.add(new ThemeDescription(actionBar, ThemeDescription.FLAG_BACKGROUND, null, null, null, null, Theme.key_actionBarDefault));
+        themeDescriptions.add(new ThemeDescription(actionBar, ThemeDescription.FLAG_BACKGROUND, null, null, null, null, Theme.key_actionBarDefault)); // [classic] #27: classic flat action bar.
+        themeDescriptions.add(new ThemeDescription(actionBar, ThemeDescription.FLAG_AB_ITEMSCOLOR, null, null, null, null, Theme.key_actionBarDefaultIcon));
+        themeDescriptions.add(new ThemeDescription(actionBar, ThemeDescription.FLAG_AB_TITLECOLOR, null, null, null, null, Theme.key_actionBarDefaultTitle));
+        themeDescriptions.add(new ThemeDescription(actionBar, ThemeDescription.FLAG_AB_SELECTORCOLOR, null, null, null, null, Theme.key_actionBarDefaultSelector));
 
         themeDescriptions.add(new ThemeDescription(setAvatarCell, ThemeDescription.FLAG_SELECTOR, null, null, null, null, Theme.key_listSelector));
         themeDescriptions.add(new ThemeDescription(setAvatarCell, ThemeDescription.FLAG_TEXTCOLOR, new Class[]{TextCell.class}, new String[]{"textView"}, null, null, null, Theme.key_windowBackgroundWhiteBlueButton));
@@ -2718,66 +2738,6 @@ public class ChatEditActivity extends BaseFragment implements ImageUpdater.Image
         welcomeMessagesCell.setTextAndValueAndIcon(getString(R.string.WelcomeMessage), value, R.drawable.menu_welcome_messages, true);
     }
 
-
-    @Override
-    public boolean isSupportEdgeToEdge() {
-        return true;
-    }
-
-    @Nullable
-    @Override
-    protected SectionsScrollView getScrollViewForSimpleGlass() {
-        return scrollView;
-    }
-
-    @Override
-    public void onInsets(int left, int top, int right, int bottom) {
-        if (undoView != null) {
-            undoView.setTranslationY(-bottom);
-        }
-    }
-
-    @Override
-    public void onThemeColorsChanged() {
-        try {
-            super.onThemeColorsChanged();
-            if (descriptionTextView != null) {
-                ThemeBind.cursorColor(descriptionTextView, Theme.key_windowBackgroundWhiteBlackText);
-            }
-            cellDelegateThemeColors();
-    
-        } catch (Exception e) {
-            FileLog.e(e);
-        }
-    }
-
-    private void cellDelegateThemeColors() {
-        if (avatarImage != null) {
-            avatarImage.invalidate();
-        }
-    }
-
-    /** theme editor: colors this page shows (former ThemeDescription keys) */
-    @Override
-    public void addThemeColorKeys(HashSet<Integer> keys) {
-        super.addThemeColorKeys(keys);
-        keys.add(Theme.key_windowBackgroundWhiteGrayIcon);
-        keys.add(Theme.key_undo_infoColor);
-        keys.add(Theme.key_undo_cancelColor);
-        keys.add(Theme.key_undo_background);
-        keys.add(Theme.key_avatar_backgroundPink);
-        keys.add(Theme.key_avatar_backgroundBlue);
-        keys.add(Theme.key_avatar_backgroundCyan);
-        keys.add(Theme.key_avatar_backgroundGreen);
-        keys.add(Theme.key_avatar_backgroundViolet);
-        keys.add(Theme.key_avatar_backgroundOrange);
-        keys.add(Theme.key_avatar_backgroundRed);
-        keys.add(Theme.key_avatar_text);
-        keys.add(Theme.key_windowBackgroundWhiteGrayText4);
-        keys.add(Theme.key_windowBackgroundGrayShadow);
-        keys.add(Theme.key_windowBackgroundWhiteGrayText2);
-        keys.add(Theme.key_actionBarDefaultSelector);
-        keys.add(Theme.key_actionBarDefaultTitle);
-        keys.add(Theme.key_actionBarDefaultIcon);
-    }
+    // [classic] #27: no edge-to-edge/onInsets card padding — classic fragments keep the
+    // BaseFragment defaults (system bars inset the window, content stays full-width flat).
 }
