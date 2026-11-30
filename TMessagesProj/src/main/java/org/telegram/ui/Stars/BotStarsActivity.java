@@ -437,7 +437,7 @@ public class BotStarsActivity extends BaseFragment implements NotificationCenter
         tonBalanceLayout.addView(tonBalanceButton, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 48, Gravity.TOP | Gravity.FILL_HORIZONTAL, 18, 13, 18, 0));
 
         listView = new UniversalRecyclerView(this, this::fillItems, this::onItemClick, this::onItemLongClick);
-        listView.setSections();
+        listView.disableSections();
         listView.adapter.setApplyBackground(false);
         listView.setCaptureSectionsDecoratorAllowed(true);
         listView.setClipToPadding(false);

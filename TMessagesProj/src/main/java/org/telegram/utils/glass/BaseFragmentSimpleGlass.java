@@ -267,10 +267,6 @@ public class BaseFragmentSimpleGlass {
         } else if (header instanceof ActionBar) {
             final ActionBar actionBar = (ActionBar) header;
             actionBar.setAddToContainer(false);
-            actionBar.setCenterTitleAndGlass(true);
-            actionBar.setExtraHeight(dp(6));
-            actionBar.doNotDrawCenterGlass = true;
-            actionBar.setupGlass(factory, BlurredBackgroundProviderImpl.simpleActionBar(resourceProvider));
         }
     }
 
