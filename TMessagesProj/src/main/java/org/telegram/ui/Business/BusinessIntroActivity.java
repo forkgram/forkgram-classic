@@ -224,9 +224,8 @@ public class BusinessIntroActivity extends UniversalFragment implements Notifica
         greetingsView.setPreview("", "");
 
         super.createView(context);
-        contentView.setBackground(null);
-        listView.setSections();
-        listView.setSectionsDrawBackground(true);
+        // [classic] #5: flat full-width rows — zero the modern card inset+radius (see ThemeActivity).
+        listView.setSections(0, 0, false);
         listView.adapter.setApplyBackground(false);
 
         simpleActionBar.setActionBarMenuOnItemClick(new ActionBar.ActionBarMenuOnItemClick() {
