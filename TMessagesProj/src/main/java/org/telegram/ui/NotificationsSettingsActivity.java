@@ -538,7 +538,8 @@ public class NotificationsSettingsActivity extends BaseFragment implements Notif
         FrameLayout frameLayout = (FrameLayout) fragmentView;
 
         listView = new RecyclerListView(context);
-        listView.setSections();
+        // [classic] #5: flat full-width rows — zero the modern card inset+radius (see ThemeActivity).
+        listView.setSections(0, 0, false);
         listView.setItemAnimator(null);
         listView.setSectionsDrawBackground(true);
         listView.setLayoutAnimation(null);
@@ -922,10 +923,10 @@ public class NotificationsSettingsActivity extends BaseFragment implements Notif
             if (position == unifiedPushDistributorRow) {
                 String txt;
                 if (UnifiedPushService.getNumOfReceivedNotifications() == 0) {
-                    txt = "You never received notifications with UnifiedPush since Forkgram was started.";
+                    txt = "You never received notifications with UnifiedPush since Forkgram Classic was started.";
                 } else {
                     txt = String.format("The last received notification with UnifiedPush was %d seconds ago.\n" +
-                                        "You received %d notifications since Forkgram was started.",
+                                        "You received %d notifications since Forkgram Classic was started.",
                                         (SystemClock.elapsedRealtime() - UnifiedPushService.getLastReceivedNotification()) / 1000,
                                         UnifiedPushService.getNumOfReceivedNotifications());
                 }

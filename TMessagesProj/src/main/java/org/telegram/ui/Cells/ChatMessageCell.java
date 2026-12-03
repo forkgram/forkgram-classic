@@ -6471,7 +6471,9 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
                     drawSideButton = 2;
                 }
             }
-            drawSummarizeButton = TranslateController.isSummarizable(messageObject);
+            // [classic] #118: off by default — the button is opt-in via ForkSettings.
+            drawSummarizeButton = MessagesController.getGlobalMainSettings().getBoolean("showAiSummary", false)
+                && TranslateController.isSummarizable(messageObject);
             if (isCompactMode()) {
                 // no share/go-to side buttons in compact mode; comments and sponsored actions have no other entry point
                 if (drawSideButton == 1 || drawSideButton == 2) {
