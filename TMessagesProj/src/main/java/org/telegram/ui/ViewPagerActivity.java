@@ -245,7 +245,8 @@ public abstract class ViewPagerActivity extends BaseFragment {
         }
         if (fragment != null && !fragment.onBackPressed(invoked))
             return false;
-        return super.onBackPressed(invoked);
+        if (closeSheet()) return false;
+        return true;
     }
 
 

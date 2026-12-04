@@ -156,6 +156,7 @@ import org.telegram.utils.glass.GlassEngine;
 import org.telegram.utils.glass.source.GlassSourceColor;
 import org.telegram.ui.Components.poll.PollAttachedMediaPack;
 import org.telegram.ui.ContentPreviewViewer;
+import org.telegram.ui.Stories.recorder.PreviewView;
 import org.telegram.ui.DialogsActivity;
 import org.telegram.ui.Gifts.ProfileGiftsContainer;
 import org.telegram.ui.LaunchActivity;
@@ -174,7 +175,6 @@ import org.telegram.ui.Stories.UserListPoller;
 import org.telegram.ui.Stories.ViewsForPeerStoriesRequester;
 import org.telegram.ui.Stories.bots.BotPreviewsEditContainer;
 import org.telegram.ui.Stories.recorder.ButtonWithCounterView;
-import org.telegram.ui.Stories.recorder.PreviewView;
 import org.telegram.ui.Stories.recorder.StoryRecorder;
 import org.telegram.ui.ThemeActivity;
 import org.telegram.ui.TopicsFragment;
@@ -766,6 +766,7 @@ public class SharedMediaLayout extends FrameLayout implements Theme.Colorable, N
     private ArrayList<SharedAudioCell> audioCellCache = new ArrayList<>(10);
     private ArrayList<SharedAudioCell> audioCache = new ArrayList<>(10);
     public ScrollSlidingTextTabStripInner scrollSlidingTextTabStrip;
+    private View shadowLine; // [classic] #25: 11.9.5.0 divider under the tab strip
     //    public UniversalRecyclerView tabsListView;
     public SearchTagsList searchTagsList;
     private ChatActionCell floatingDateView;
@@ -1619,7 +1620,7 @@ public class SharedMediaLayout extends FrameLayout implements Theme.Colorable, N
     protected boolean isActionModeShowed;
 
     final Delegate delegate;
-    private HintView2 fwdRestrictedHint;
+    private HintView fwdRestrictedHint;
     private Theme.ResourcesProvider resourcesProvider;
 
     private Runnable applyBulletin;
@@ -2071,13 +2072,7 @@ public class SharedMediaLayout extends FrameLayout implements Theme.Colorable, N
             };
             savedMessagesContainer.chatActivity.setSavedDialog(dialog_id);
             savedMessagesContainer.chatActivity.reversed = true;
-            savedMessagesContainer.setClipToOutline(true);
-            savedMessagesContainer.setOutlineProvider(new ViewOutlineProvider() {
-                @Override
-                public void getOutline(View view, Outline outline) {
-                    outline.setRoundRect(0, 0, view.getWidth(), view.getHeight() + dp(24), dp(24));
-                }
-            });
+            // [classic] #42: keep the embedded Saved Messages chat flat/square — 11.9.5.0 added it bare. The redesign clipped it to a dp(24) rounded outline (top corners only, via height+dp(24)).
         }
         chatUsersAdapter = new ChatUsersAdapter(context);
         if (topicId == 0) {
@@ -2873,7 +2868,7 @@ public class SharedMediaLayout extends FrameLayout implements Theme.Colorable, N
             mediaPages[a].listView.setFastScrollEnabled(RecyclerListView.FastScroll.DATE_TYPE);
             mediaPages[a].listView.setScrollingTouchSlop(RecyclerView.TOUCH_SLOP_PAGING);
             mediaPages[a].listView.setPinnedSectionOffsetY(-dp(2));
-            mediaPages[a].listView.setPadding(0, dp(48 + 6), 0, 0);
+            mediaPages[a].listView.setPadding(0, dp(48), 0, 0); // [classic] #35: flush list to the 48dp tab strip (was dp(48 + 6) redesign gap)
             mediaPages[a].listView.setItemAnimator(null);
             mediaPages[a].listView.setClipToPadding(false);
             mediaPages[a].listView.setSectionsType(RecyclerListView.SECTIONS_TYPE_DATE);
@@ -3441,13 +3436,7 @@ public class SharedMediaLayout extends FrameLayout implements Theme.Colorable, N
                 }
             };
             mediaPages[a].progressView.showDate(false);
-            mediaPages[a].progressView.setClipToOutline(true);
-            mediaPages[a].progressView.setOutlineProvider(new ViewOutlineProvider() {
-                @Override
-                public void getOutline(View view, Outline outline) {
-                    outline.setRoundRect(0, 0, view.getWidth(), view.getHeight(), dp(16));
-                }
-            });
+            // [classic] #35: no rounded-card clip on the empty/progress view (was dp(16) redesign corners)
             if (a != 0) {
                 mediaPages[a].setVisibility(View.GONE);
             }
@@ -3468,7 +3457,7 @@ public class SharedMediaLayout extends FrameLayout implements Theme.Colorable, N
             mediaPages[a].emptyView.button.setVisibility(View.GONE);
             mediaPages[a].emptyView.subtitle.setText(getString(R.string.SearchEmptyViewFilteredSubtitle2));
             mediaPages[a].emptyView.button.setVisibility(View.GONE);
-            mediaPages[a].emptyView.addView(mediaPages[a].progressView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT, Gravity.FILL, 12, 48 + 12, 12, 12));
+            mediaPages[a].emptyView.addView(mediaPages[a].progressView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT)); // [classic] #35: edge-to-edge, no inset (was Gravity.FILL,12,48+12,12,12 redesign)
 
             mediaPages[a].listView.setEmptyView(mediaPages[a].emptyView);
             mediaPages[a].listView.setAnimateEmptyView(true, RecyclerListView.EMPTY_VIEW_ANIMATION_TYPE_ALPHA);
@@ -3554,16 +3543,8 @@ public class SharedMediaLayout extends FrameLayout implements Theme.Colorable, N
                 setVisibleHeight(lastVisibleHeight);
             });
 
-            BlurredBackgroundDrawable filterTabsViewBackground = iBlur3FactoryLiquidGlass.create(scrollSlidingTextTabStrip, glassColors);
-            filterTabsViewBackground.setRadius(dp(18));
-            filterTabsViewBackground.setPadding(dp(6.666f));
-            scrollSlidingTextTabStrip.setPadding(0, dp(7), 0, dp(7));
-            scrollSlidingTextTabStrip.setClipToPadding(false);
-            scrollSlidingTextTabStrip.setBackground(null);
-            scrollSlidingTextTabStrip.setBlurredBackground(filterTabsViewBackground);
-            scrollSlidingTextTabStrip.setOpen(false);
-            // the glass of the tabs (inset by its padding) 6dp from the sides of the screen
-            addView(scrollSlidingTextTabStrip, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, 50, Gravity.CENTER_HORIZONTAL | Gravity.TOP, 6 - TABS_GLASS_INSET_DP, 0, 6 - TABS_GLASS_INSET_DP, 0));
+            // [classic] #25: 11.9.5.0 flat full-width tab strip — no floating liquid-glass pill card.
+            addView(scrollSlidingTextTabStrip, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 48, Gravity.LEFT | Gravity.TOP));
             searchTagsList = new SearchTagsList(getContext(), profileActivity, profileActivity.getCurrentAccount(), includeSavedDialogs() ? 0 : dialog_id, resourcesProvider) {
                 @Override
                 protected boolean setFilter(ReactionsLayoutInBubble.VisibleReaction reaction) {
@@ -3620,6 +3601,13 @@ public class SharedMediaLayout extends FrameLayout implements Theme.Colorable, N
             }
             applyTopPanelOffset();
         }
+
+        // [classic] #25: 11.9.5.0 divider line under the tab strip.
+        shadowLine = new View(context);
+        shadowLine.setBackgroundColor(getThemedColor(Theme.key_divider));
+        FrameLayout.LayoutParams shadowLayoutParams = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 1);
+        shadowLayoutParams.topMargin = customTabs() ? 0 : dp(48) - 1;
+        addView(shadowLine, shadowLayoutParams);
 
         updateTabs(false);
         switchToCurrentSelectedMode(false);
@@ -3683,7 +3671,7 @@ public class SharedMediaLayout extends FrameLayout implements Theme.Colorable, N
 //        return customTabs() ? 0 : (48 /*+ 42*/);
     }
 
-    public void setForwardRestrictedHint(HintView2 hintView) {
+    public void setForwardRestrictedHint(HintView hintView) {
         fwdRestrictedHint = hintView;
     }
 
@@ -4210,9 +4198,9 @@ public class SharedMediaLayout extends FrameLayout implements Theme.Colorable, N
             scrollSlidingTextTabStrip.setInitialTabId(initialTab);
             initialTab = -1;
         }
-        scrollSlidingTextTabStrip.animationDuration = 320;
+        // [classic] #25: 11.9.5.0 strip — opaque background, full-width weighted tabs, default indicator timing.
+        scrollSlidingTextTabStrip.setBackgroundColor(getThemedColor(Theme.key_windowBackgroundWhite));
         scrollSlidingTextTabStrip.setColors(Theme.key_profile_tabSelectedLine, Theme.key_profile_tabSelectedText, Theme.key_profile_tabText, Theme.key_profile_tabSelector);
-        scrollSlidingTextTabStrip.setUseMinimalWidth(true);
         scrollSlidingTextTabStrip.setDelegate(new ScrollSlidingTextTabStrip.ScrollSlidingTabStripDelegate() {
             @Override
             public void onPageSelected(int id, boolean forward) {
@@ -6635,17 +6623,32 @@ public class SharedMediaLayout extends FrameLayout implements Theme.Colorable, N
                 }
             }
         }
+        // [classic] #97: ProfileActivity.updateOnlineCount() lands here on every
+        // updateInterfaces(UPDATE_MASK_STATUS) — a steady stream on a busy account — and a full
+        // notifyDataSetChanged() on an adapter without stable ids recycles every row: the framework
+        // sends the pressed row ACTION_CANCEL, so a tap that spans the refresh dies (the member tag
+        // "needs spam clicking"; even a bullseye on the label was lost). When it is the same member
+        // set at the same size, re-bind the rows in place instead — the same thing the inline list
+        // in ProfileActivity does — and keep the full reset for a real change (join/leave, empty).
+        final int newCount = topicId == 0 && chatInfo != null && chatInfo.participants != null ? chatInfo.participants.participants.size() : -1;
+        final boolean sameSet = topicId == 0 && chatInfo != null && chatUsersAdapter.chatInfo == chatInfo && newCount > 0 && newCount == chatUsersCount;
         if (topicId == 0) {
             chatUsersAdapter.chatInfo = chatInfo;
             chatUsersAdapter.sortedUsers = sortedUsers;
+            chatUsersCount = newCount;
         }
         updateTabs(true);
         for (int a = 0; a < mediaPages.length; a++) {
             if (mediaPages[a].selectedType == TAB_GROUPUSERS && mediaPages[a].listView.getAdapter() != null) {
-                AndroidUtilities.notifyDataSetChanged(mediaPages[a].listView);
+                if (sameSet) {
+                    AndroidUtilities.updateVisibleRows(mediaPages[a].listView); // [classic] #97
+                } else {
+                    AndroidUtilities.notifyDataSetChanged(mediaPages[a].listView);
+                }
             }
         }
     }
+    private int chatUsersCount = -1; // [classic] #97: the member count the Members tab was last laid out with
 
     private boolean isComputingLayout() {
         for (int a = 0; a < mediaPages.length; a++) {
@@ -6991,7 +6994,7 @@ public class SharedMediaLayout extends FrameLayout implements Theme.Colorable, N
     }
 
     private void switchToCurrentSelectedMode(boolean animated) {
-        boolean sections = false;
+        boolean sections = false; // [classic] #35: intentionally unused — classic never enables rounded section cards (see disableSections() below); the per-tab assignments are left as harmless no-ops to keep the revert minimal.
         if (giftsContainer != null) {
             giftsContainer.resetReordering();
         }
@@ -7244,8 +7247,8 @@ public class SharedMediaLayout extends FrameLayout implements Theme.Colorable, N
                 }
                 if (savedMessagesContainer.getParent() != mediaPages[a]) {
                     AndroidUtilities.removeFromParent(savedMessagesContainer);
-                    mediaPages[a].addView(savedMessagesContainer, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT, Gravity.FILL, 0, 48 + 8, 0, 0));
-                    setTopMargin(savedMessagesContainer, pagesTabsTop + dp(48 + 8));
+                    // [classic] #42: flush the Saved Messages embed under the 48dp tab strip (was 48+8 redesign gap), matching the grids' getPagePaddingTop=dp(48).
+                    mediaPages[a].addView(savedMessagesContainer, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT, Gravity.FILL, 0, 48, 0, 0));
                 }
             } else if (mediaPages[a].selectedType == TAB_BOT_PREVIEWS) {
                 if (currentAdapter != null) {
@@ -7269,12 +7272,11 @@ public class SharedMediaLayout extends FrameLayout implements Theme.Colorable, N
                 }
             }
             updateProgressViewLayout(mediaPages[a]);
-            if (sections) {
-                mediaPages[a].listView.setSections(false);
-            } else {
-                mediaPages[a].listView.disableSections();
-            }
-            updatePageBackground(mediaPages[a]);
+            // [classic] #35: classic 11.9.5.0 had no rounded "section" cards — every list tab (Files/Links/Music/Voice/Groups/Members) is a flat, edge-to-edge list. The 'sections' flag drives the redesign's dp(12)-inset/dp(16)-rounded cards; ignore it and never enable sections.
+            mediaPages[a].listView.disableSections();
+            // [classic] #35: no rounded glass card behind the Poll tab either (classic had a plain page); clear the page background.
+            mediaPages[a].setClipToOutline(false);
+            mediaPages[a].setBackground(null);
             if (mediaPages[a].selectedType == TAB_SAVED_DIALOGS) {
                 mediaPages[a].listView.setItemAnimator(mediaPages[a].itemAnimator);
             } else {
@@ -8667,7 +8669,9 @@ public class SharedMediaLayout extends FrameLayout implements Theme.Colorable, N
                 public void didPressVoteButtons(ChatMessageCell cell, ArrayList<TLRPC.PollAnswer> buttons, int showCount, int x, int y) {
                     SendMessagesHelper.getInstance(currentAccount).sendVote(cell.getMessageObject(), buttons, null);
                 }
-                @Override
+                // forkgram-classic: pinned ChatMessageCell.ChatMessageCellDelegate
+                // doesn't declare didPressPollMedia. Drop @Override; the method is
+                // kept in case some classic flow grows it back later.
                 public void didPressPollMedia(ChatMessageCell cell, ImageReceiver imageReceiver, TLRPC.PollAnswer answer, TLRPC.MessageMedia media, float x, float y, int unshuffledIndex) {
                     final MessageObject messageObject = cell.getMessageObject();
                     final TLRPC.MessageMedia messageMedia = MessageObject.getMedia(messageObject);
@@ -11452,6 +11456,25 @@ public class SharedMediaLayout extends FrameLayout implements Theme.Colorable, N
         return super.drawChild(canvas, child, drawingTime);
     }
 
+    public void drawListForBlur(Canvas blurCanvas, ArrayList<SizeNotifierFrameLayout.IViewWithInvalidateCallback> views) {
+        for (int i = 0; i < mediaPages.length; i++) {
+            if (mediaPages[i] != null && mediaPages[i].getVisibility() == View.VISIBLE) {
+                for (int j = 0; j < mediaPages[i].listView.getChildCount(); j++) {
+                    View child = mediaPages[i].listView.getChildAt(j);
+                    if (child.getY() < mediaPages[i].listView.getPaddingTop() + dp(100)) {
+                        int restore = blurCanvas.save();
+                        blurCanvas.translate(mediaPages[i].getX() + child.getX(), getY() + mediaPages[i].getY() + mediaPages[i].listView.getY() + child.getY());
+                        child.draw(blurCanvas);
+                        if (views != null && child instanceof SizeNotifierFrameLayout.IViewWithInvalidateCallback) {
+                            views.add((SizeNotifierFrameLayout.IViewWithInvalidateCallback) child);
+                        }
+                        blurCanvas.restoreToCount(restore);
+                    }
+                }
+            }
+        }
+    }
+
     public class ScrollSlidingTextTabStripInner extends ScrollSlidingTextTabStrip {
 
         public ScrollSlidingTextTabStripInner(Context context, Theme.ResourcesProvider resourcesProvider) {
@@ -12105,9 +12128,12 @@ public class SharedMediaLayout extends FrameLayout implements Theme.Colorable, N
     }
 
     private int getPagePaddingTop(int type) {
+        // [classic] #35: list content sits flush under the 48dp tab strip — dropped the redesign's extra dp(6) gap and the floating-bubble topLayoutPadding term. (Stories/archived offsets kept.)
+        // [classic] #97: but a top panel (the audio player bar) still needs its room, or it covers the
+        // first row outright. The flat panel sits at 48-14dp with 21dp of top padding, so its content
+        // ends at 48 + height + 7 — pass dp(7), and the list lands flush under the bar (cf. #117).
         return (
-            pagesTabsTop + pagesOverscanTop +
-            dp(48 + 6) +
+            dp(48) +
             topLayoutPadding +
             getStoriesTabsPadding(type) +
             (type == TAB_ARCHIVED_STORIES ? dp(64) : 0)
