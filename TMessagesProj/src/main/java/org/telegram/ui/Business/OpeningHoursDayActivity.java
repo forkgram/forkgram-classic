@@ -97,8 +97,8 @@ public class OpeningHoursDayActivity extends BaseFragment {
         FrameLayout contentView = new FrameLayout(context);
 
         listView = new UniversalRecyclerView(this, this::fillItems, this::onClick, null);
-        listView.setSections();
-        listView.setSectionsDrawBackground(true);
+        // [classic] #5: flat full-width rows — zero the modern card inset+radius (see ThemeActivity).
+        listView.setSections(0, 0, false);
         contentView.addView(listView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT));
 
         return fragmentView = contentView;

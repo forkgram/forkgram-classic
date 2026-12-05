@@ -81,6 +81,8 @@ public class EditTextEmoji extends FrameLayout implements NotificationCenter.Not
     private boolean allowAnimatedEmoji;
     public boolean includeNavigationBar;
 
+    private AdjustPanLayoutHelper adjustPanLayoutHelper;
+
     private EditTextEmojiDelegate delegate;
 
     private int currentStyle;
@@ -117,6 +119,10 @@ public class EditTextEmoji extends FrameLayout implements NotificationCenter.Not
 
     public boolean isAnimatePopupClosing() {
         return isAnimatePopupClosing;
+    }
+
+    public void setAdjustPanLayoutHelper(AdjustPanLayoutHelper adjustPanLayoutHelper) {
+        this.adjustPanLayoutHelper = adjustPanLayoutHelper;
     }
 
     public interface EditTextEmojiDelegate {
@@ -463,7 +469,7 @@ public class EditTextEmoji extends FrameLayout implements NotificationCenter.Not
         }
         ThemeBind.selectorBackground(emojiButton, Theme.createSelectorDrawable(getThemedColor(Theme.key_listSelector)), null, ThemeBind.of(Theme.key_listSelector), resourcesProvider);
         emojiButton.setOnClickListener(view -> {
-            if (!emojiButton.isEnabled() || emojiButton.getAlpha() < 0.5f) {
+            if (!emojiButton.isEnabled() || emojiButton.getAlpha() < 0.5f || (adjustPanLayoutHelper != null && adjustPanLayoutHelper.animationInProgress())) {
                 return;
             }
             if (shownFormatButton) {

@@ -536,7 +536,7 @@ public class ChannelMonetizationLayout extends SiblingRecyclerPagerLayout implem
         listView = new UniversalRecyclerView(fragment, this::fillItems, this::onClick, this::onLongClick);
         listView.setLayoutManager(listView.layoutManager = createCommonLayoutManager(context));
         listView.setClipToPadding(false);
-        listView.setSections();
+        listView.disableSections();
         listView.setCaptureSectionsDecoratorAllowed(true);
         listView.adapter.setApplyBackground(false);
         setCommonRecyclerView(listView, () -> transactionsRow);

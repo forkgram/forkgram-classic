@@ -8,6 +8,8 @@
 
 package org.telegram.ui.Components;
 
+import android.graphics.drawable.ColorDrawable;
+import android.graphics.drawable.Drawable;
 import android.animation.Animator;
 import android.animation.AnimatorListenerAdapter;
 import android.animation.AnimatorSet;
@@ -50,7 +52,6 @@ import org.telegram.messenger.BuildVars;
 import org.telegram.messenger.FileLoader;
 import org.telegram.messenger.FileLog;
 import org.telegram.messenger.LocaleController;
-import org.telegram.messenger.GalleryAlbums;
 import org.telegram.messenger.MediaController;
 import org.telegram.messenger.MediaDataController;
 import org.telegram.messenger.MessageObject;
@@ -64,7 +65,7 @@ import org.telegram.messenger.ringtone.RingtoneDataStore;
 import org.telegram.tgnet.TLObject;
 import org.telegram.tgnet.TLRPC;
 import org.telegram.ui.ActionBar.ActionBar;
-import org.telegram.ui.ActionBar.SimpleActionBarMenu;
+import org.telegram.ui.ActionBar.ActionBarMenu;
 import org.telegram.ui.ActionBar.ActionBarMenuItem;
 import org.telegram.ui.ActionBar.AlertDialog;
 import org.telegram.ui.ActionBar.Theme;
@@ -79,8 +80,6 @@ import org.telegram.ui.ChatActivity;
 import org.telegram.ui.Components.Premium.LimitReachedBottomSheet;
 import org.telegram.ui.FilteredSearchView;
 import org.telegram.ui.PhotoPickerActivity;
-
-import org.telegram.utils.gallery.GalleryStore;
 
 import java.io.BufferedReader;
 import java.io.File;
@@ -153,7 +152,6 @@ public class ChatAttachAlertDocumentLayout extends ChatAttachAlert.AttachAlertLa
     private boolean allowMusic;
 
     private boolean searching;
-    private int preSearchPosition = RecyclerView.NO_POSITION, preSearchOffset;
 
     private boolean sortByName;
 
@@ -229,16 +227,11 @@ public class ChatAttachAlertDocumentLayout extends ChatAttachAlert.AttachAlertLa
             }
         }
 
-        final SimpleActionBarMenu menu = parentAlert.getHeaderMenu();
+        ActionBarMenu menu = parentAlert.actionBar.createMenu();
         searchItem = menu.addItem(search_button, R.drawable.outline_header_search).setIsSearchField(true).setActionBarMenuItemSearchListener(new ActionBarMenuItem.ActionBarMenuItemSearchListener() {
             @Override
             public void onSearchExpand() {
                 searching = true;
-                // the list's place before the search, to come back to: its first item, how far from the padding
-                final View child = listView.getChildAt(0);
-                final RecyclerView.ViewHolder holder = child != null ? listView.findContainingViewHolder(child) : null;
-                preSearchPosition = holder != null ? holder.getAdapterPosition() : RecyclerView.NO_POSITION;
-                preSearchOffset = child != null ? child.getTop() - listView.getPaddingTop() : 0;
                 sortItem.setVisibility(View.GONE);
                 parentAlert.makeFocusable(searchItem.getSearchField(), true);
             }
@@ -249,12 +242,7 @@ public class ChatAttachAlertDocumentLayout extends ChatAttachAlert.AttachAlertLa
                 sortItem.setVisibility(View.VISIBLE);
                 if (listView.getAdapter() != listAdapter) {
                     listView.setAdapter(listAdapter);
-                    // the sheet comes back to where it was before the search (the half state, mostly), if that item is there
-                    if (preSearchPosition != RecyclerView.NO_POSITION && preSearchPosition < listAdapter.getItemCount()) {
-                        layoutManager.scrollToPositionWithOffset(preSearchPosition, preSearchOffset);
-                    }
                 }
-                preSearchPosition = RecyclerView.NO_POSITION;
                 listAdapter.notifyDataSetChanged();
                 searchAdapter.search(null, true);
             }
@@ -280,9 +268,6 @@ public class ChatAttachAlertDocumentLayout extends ChatAttachAlert.AttachAlertLa
 
         sortItem = menu.addItem(sort_button, sortByName ? R.drawable.msg_contacts_time : R.drawable.msg_contacts_name);
         sortItem.setContentDescription(LocaleController.getString(R.string.AccDescrContactSorting));
-        // both shown while this layout owns the header (see onHeaderOwned)
-        sortItem.setVisibility(View.GONE);
-        searchItem.setVisibility(View.GONE);
 
         addView(loadingView = new FlickerLoadingView(context, resourcesProvider));
 
@@ -353,20 +338,20 @@ public class ChatAttachAlertDocumentLayout extends ChatAttachAlert.AttachAlertLa
 
             }
         };
-        listView.setSections();
         setBlur3Capture(listView);
+        iBlur3CaptureView = listView;
         occupyStatusBar = true;
         occupyNavigationBar = true;
         listView.setSectionsType(RecyclerListView.SECTIONS_TYPE_DATE);
         listView.setVerticalScrollBarEnabled(false);
-        listView.setLayoutManager(layoutManager = new FillLastLinearLayoutManager(context, LinearLayoutManager.VERTICAL, false, AndroidUtilities.dp(56) + parentAlert.getSafeInsetTop(), listView) {
+        listView.setLayoutManager(layoutManager = new FillLastLinearLayoutManager(context, LinearLayoutManager.VERTICAL, false, AndroidUtilities.dp(56) + AndroidUtilities.statusBarHeight, listView) {
             @Override
             public void smoothScrollToPosition(RecyclerView recyclerView, RecyclerView.State state, int position) {
                 LinearSmoothScroller linearSmoothScroller = new LinearSmoothScroller(recyclerView.getContext()) {
                     @Override
                     public int calculateDyToMakeVisible(View view, int snapPreference) {
                         int dy = super.calculateDyToMakeVisible(view, snapPreference);
-                        dy -= (listView.getPaddingTop() - parentAlert.getSafeInsetTop() - AndroidUtilities.dp(56));
+                        dy -= (listView.getPaddingTop() - AndroidUtilities.statusBarHeight - AndroidUtilities.dp(56));
                         return dy;
                     }
 
@@ -405,13 +390,13 @@ public class ChatAttachAlertDocumentLayout extends ChatAttachAlert.AttachAlertLa
             @Override
             public void onScrollStateChanged(RecyclerView recyclerView, int newState) {
                 if (newState == RecyclerView.SCROLL_STATE_IDLE) {
-                    int offset = parentAlert.getSheetHeaderOffset();
+                    int offset = AndroidUtilities.dp(13);
                     int backgroundPaddingTop = parentAlert.getBackgroundPaddingTop();
-                    int top = parentAlert.getSheetMetrics().itemTop[0] - backgroundPaddingTop - offset;
-                    if (top + backgroundPaddingTop < parentAlert.getHeaderRowHeight()) {
+                    int top = parentAlert.scrollOffsetY[0] - backgroundPaddingTop - offset;
+                    if (top + backgroundPaddingTop < ActionBar.getCurrentActionBarHeight()) {
                         RecyclerListView.Holder holder = (RecyclerListView.Holder) listView.findViewHolderForAdapterPosition(0);
                         if (holder != null) {
-                            final int dy = holder.itemView.getTop() - parentAlert.getSafeInsetTop() - parentAlert.getHeaderRowHeight();
+                            final int dy = holder.itemView.getTop() - AndroidUtilities.statusBarHeight - AndroidUtilities.dp(56);
                             if (dy > 0) {
                                 listView.smoothScrollBy(0, dy);
                             }
@@ -419,7 +404,7 @@ public class ChatAttachAlertDocumentLayout extends ChatAttachAlert.AttachAlertLa
                     }
                 }
                 if (newState == RecyclerView.SCROLL_STATE_DRAGGING && searching && listView.getAdapter() == searchAdapter) {
-                    parentAlert.hideSoftInput(parentAlert.getCurrentFocus());
+                    AndroidUtilities.hideKeyboard(parentAlert.getCurrentFocus());
                 }
                 scrolling = newState != RecyclerView.SCROLL_STATE_IDLE;
             }
@@ -455,9 +440,9 @@ public class ChatAttachAlertDocumentLayout extends ChatAttachAlert.AttachAlertLa
                             chatActivity = null;
                         }
 
-                        // the picker's own entries: its edits and selection belong to it
-                        final GalleryAlbums albums = new GalleryAlbums();
-                        albums.update(GalleryStore.peek() != null ? GalleryStore.peek().snapshot() : null, entry -> false);
+                        final org.telegram.messenger.GalleryAlbums albums = new org.telegram.messenger.GalleryAlbums();
+                        final org.telegram.utils.gallery.GalleryStore gallery = org.telegram.utils.gallery.GalleryStore.peek();
+                        albums.update(gallery == null ? null : gallery.snapshot(), entry -> false);
                         PhotoPickerActivity fragment = new PhotoPickerActivity(0, albums.allMedia, selectedPhotos, selectedPhotosOrder, 0, chatActivity != null, chatActivity, false);
                         fragment.setDocumentsPicker(true);
                         fragment.setDelegate(new PhotoPickerActivity.PhotoPickerActivityDelegate() {
@@ -494,7 +479,7 @@ public class ChatAttachAlertDocumentLayout extends ChatAttachAlert.AttachAlertLa
                         int top = getTopForScroll();
                         prepareAnimation();
                         HistoryEntry he = listAdapter.history.remove(listAdapter.history.size() - 1);
-                        setHeaderTitle(he.title);
+                        parentAlert.actionBar.setTitle(he.title);
                         if (he.dir != null) {
                             listFiles(he.dir);
                         } else {
@@ -512,7 +497,7 @@ public class ChatAttachAlertDocumentLayout extends ChatAttachAlert.AttachAlertLa
                         he.scrollItem = holder.getAdapterPosition();
                         he.scrollOffset = child.getTop();
                         he.dir = currentDir;
-                        he.title = getHeaderTitle() != null ? getHeaderTitle().toString() : null;
+                        he.title = parentAlert.actionBar.getTitle();
 
                         prepareAnimation();
                         listAdapter.history.add(he);
@@ -522,7 +507,7 @@ public class ChatAttachAlertDocumentLayout extends ChatAttachAlert.AttachAlertLa
                         } else {
                             runAnimation(ANIMATION_FORWARD);
                         }
-                        setHeaderTitle(item.title);
+                        parentAlert.actionBar.setTitle(item.title);
                     }
                 } else {
                     onItemClick(view, item);
@@ -626,7 +611,6 @@ public class ChatAttachAlertDocumentLayout extends ChatAttachAlert.AttachAlertLa
             public void onAnimationEnd(Animator animation) {
                 super.onAnimationEnd(animation);
                 backgroundListView.setVisibility(View.GONE);
-                invalidateGlass();
                 currentAnimationType = ANIMATION_NONE;
                 listView.setAlpha(1f);
                 listView.setScaleX(1f);
@@ -685,8 +669,8 @@ public class ChatAttachAlertDocumentLayout extends ChatAttachAlert.AttachAlertLa
         } catch (Exception e) {
             FileLog.e(e);
         }
-        parentAlert.simpleActionBar.closeSearchField();
-        final SimpleActionBarMenu menu = parentAlert.getHeaderMenu();
+        parentAlert.actionBar.closeSearchField();
+        ActionBarMenu menu = parentAlert.actionBar.createMenu();
         menu.removeView(sortItem);
         menu.removeView(searchItem);
     }
@@ -704,19 +688,6 @@ public class ChatAttachAlertDocumentLayout extends ChatAttachAlert.AttachAlertLa
     }
 
     @Override
-    protected void collectCaptureViews(ArrayList<View> out) {
-        // in the order they are drawn: going to or back from a folder, the other folder's list is under the glass too
-        out.add(emptyView);
-        if (indexOfChild(backgroundListView) < indexOfChild(listView)) {
-            out.add(backgroundListView);
-            out.add(listView);
-        } else {
-            out.add(listView);
-            out.add(backgroundListView);
-        }
-    }
-
-    @Override
     public int needsActionBar() {
         return 1;
     }
@@ -728,7 +699,7 @@ public class ChatAttachAlertDocumentLayout extends ChatAttachAlert.AttachAlertLa
         }
         View child = listView.getChildAt(0);
         RecyclerListView.Holder holder = (RecyclerListView.Holder) listView.findContainingViewHolder(child);
-        int top = (int) child.getY() - parentAlert.getSafeInsetTop() - AndroidUtilities.dp(4) - AndroidUtilities.dp(8);
+        int top = (int) child.getY() - AndroidUtilities.dp(8); // [classic] #55: drop the redesign's status-bar top inset (matches 11.9.5.0).
         int newOffset = top > 0 && holder != null && holder.getAdapterPosition() == 0 ? top : 0;
         if (top >= 0 && holder != null && holder.getAdapterPosition() == 0) {
             newOffset = top;
@@ -752,15 +723,14 @@ public class ChatAttachAlertDocumentLayout extends ChatAttachAlert.AttachAlertLa
         return getListTopPadding() + AndroidUtilities.dp(5);
     }
 
-    private int lastAvailableHeight;
-
-    /** The list's top padding: small under the search field or over the keyboard, the half state's otherwise. */
-    private int getListPaddingTop(int availableHeight, boolean searchField) {
+    @Override
+    public void onPreMeasure(int availableWidth, int availableHeight) {
         int padding;
-        if (searchField || parentAlert.sizeNotifierFrameLayout.measureKeyboardHeight() > AndroidUtilities.dp(20)) {
+        if (parentAlert.actionBar.isSearchFieldVisible() || parentAlert.sizeNotifierFrameLayout.measureKeyboardHeight() > AndroidUtilities.dp(20)) {
             padding = AndroidUtilities.dp(56);
+            parentAlert.setAllowNestedScroll(false);
         } else {
-            if (parentAlert.isLandscapeSheet()) {
+            if (!AndroidUtilities.isTablet() && AndroidUtilities.displaySize.x > AndroidUtilities.displaySize.y) {
                 padding = (int) (availableHeight / 3.5f);
             } else {
                 padding = (availableHeight / 5 * 2);
@@ -769,20 +739,12 @@ public class ChatAttachAlertDocumentLayout extends ChatAttachAlert.AttachAlertLa
             if (padding < 0) {
                 padding = 0;
             }
+            parentAlert.setAllowNestedScroll(true);
         }
-        return padding + parentAlert.getSafeInsetTop();
-    }
-
-    @Override
-    public void onPreMeasure(int availableWidth, int availableHeight) {
-        lastAvailableHeight = availableHeight;
-        final boolean compact = parentAlert.simpleActionBar.isSearchFieldVisible() || parentAlert.sizeNotifierFrameLayout.measureKeyboardHeight() > AndroidUtilities.dp(20);
-        parentAlert.setAllowNestedScroll(!compact);
-        final int padding = getListPaddingTop(availableHeight, compact);
+        // [classic] #55: no status-bar top inset — classic doesn't draw the sheet behind the status bar (11.9.5.0).
         listView.setPaddingWithoutRequestLayout(0, padding, 0, listPaddingBottom);
         FrameLayout.LayoutParams layoutParams = (FrameLayout.LayoutParams) filtersView.getLayoutParams();
-        // under the header, which is under the status bar as the list's padding
-        layoutParams.topMargin = parentAlert.getHeaderRowHeight() + parentAlert.getSafeInsetTop();
+        layoutParams.topMargin = ActionBar.getCurrentActionBarHeight();
     }
 
     @Override
@@ -1130,22 +1092,15 @@ public class ChatAttachAlertDocumentLayout extends ChatAttachAlert.AttachAlertLa
         listRoots();
         updateSearchButton();
         updateEmptyView();
-        setHeaderTitle(LocaleController.getString(R.string.SelectFile));
+        parentAlert.actionBar.setTitle(LocaleController.getString(R.string.SelectFile));
+        sortItem.setVisibility(VISIBLE);
         layoutManager.scrollToPositionWithOffset(0, 0);
     }
 
-    /** The sort and search items are in the header only while this layout owns it. */
-    private boolean headerOwned;
-
     @Override
-    protected void onHeaderOwned(boolean owned) {
-        headerOwned = owned;
-        sortItem.setVisibility(owned ? VISIBLE : GONE);
-        if (owned) {
-            updateSearchButton();
-        } else {
-            searchItem.setVisibility(GONE);
-        }
+    public void onHide() {
+        sortItem.setVisibility(GONE);
+        searchItem.setVisibility(GONE);
     }
 
     private void updateEmptyViewPosition() {
@@ -1177,7 +1132,7 @@ public class ChatAttachAlertDocumentLayout extends ChatAttachAlert.AttachAlertLa
             return;
         }
         if (!searchItem.isSearchFieldVisible()) {
-            searchItem.setVisibility(headerOwned && (hasFiles || listAdapter.history.isEmpty()) ? View.VISIBLE : View.GONE);
+            searchItem.setVisibility(hasFiles || listAdapter.history.isEmpty() ? View.VISIBLE : View.GONE);
         }
     }
 
@@ -1195,7 +1150,7 @@ public class ChatAttachAlertDocumentLayout extends ChatAttachAlert.AttachAlertLa
         if (listAdapter.history.size() > 0) {
             prepareAnimation();
             HistoryEntry he = listAdapter.history.remove(listAdapter.history.size() - 1);
-            setHeaderTitle(he.title);
+            parentAlert.actionBar.setTitle(he.title);
             int top = getTopForScroll();
             if (he.dir != null) {
                 listFiles(he.dir);
@@ -1534,14 +1489,18 @@ public class ChatAttachAlertDocumentLayout extends ChatAttachAlert.AttachAlertLa
                     view = new HeaderCell(mContext, resourcesProvider);
                     break;
                 case 1:
+                    // [classic] #13: restore the classic picker rows (VIEW_TYPE_PICKER) exactly as
+                    // 11.9.5.0; the redesign deviation used the narrower VIEW_TYPE_DEFAULT.
                     view = new SharedDocumentCell(mContext, SharedDocumentCell.VIEW_TYPE_PICKER, resourcesProvider);
                     break;
                 case 2:
+                    // [classic] #13: restore the classic greydivider shadow between the picker block
+                    // and the Recent files list (11.9.5.0); the redesign drew sections instead.
                     view = new ShadowSectionCell(mContext);
-                    // Drawable drawable = Theme.getThemedDrawableByKey(mContext, R.drawable.greydivider, Theme.key_windowBackgroundGrayShadow);
-                    // CombinedDrawable combinedDrawable = new CombinedDrawable(new ColorDrawable(getThemedColor(Theme.key_windowBackgroundGray)), drawable);
-                    // combinedDrawable.setFullsize(true);
-                    // view.setBackgroundDrawable(combinedDrawable);
+                    Drawable drawable = Theme.getThemedDrawableByKey(mContext, R.drawable.greydivider, Theme.key_windowBackgroundGrayShadow);
+                    CombinedDrawable combinedDrawable = new CombinedDrawable(new ColorDrawable(getThemedColor(Theme.key_windowBackgroundGray)), drawable);
+                    combinedDrawable.setFullsize(true);
+                    view.setBackgroundDrawable(combinedDrawable);
                     break;
                 case 3:
                 default:
@@ -1752,8 +1711,8 @@ public class ChatAttachAlertDocumentLayout extends ChatAttachAlert.AttachAlertLa
                 }
             }
             currentSearchFilters.add(filter);
-            parentAlert.simpleActionBar.setSearchFilter(filter);
-            parentAlert.simpleActionBar.setSearchFieldText("");
+            parentAlert.actionBar.setSearchFilter(filter);
+            parentAlert.actionBar.setSearchFieldText("");
             updateFiltersView(true, null, null, true);
         }
 
@@ -2292,7 +2251,7 @@ public class ChatAttachAlertDocumentLayout extends ChatAttachAlert.AttachAlertLa
                             @Override
                             public boolean onPreDraw() {
                                 sharedDocumentCell.getViewTreeObserver().removeOnPreDrawListener(this);
-                                if (parentAlert.simpleActionBar.isActionModeShowed()) {
+                                if (parentAlert.actionBar.isActionModeShowed()) {
                                     messageHashIdTmp.set(messageObject.getId(), messageObject.getDialogId());
                                     sharedDocumentCell.setChecked(selectedMessages.containsKey(messageHashIdTmp), animated);
                                 } else {
@@ -2364,11 +2323,5 @@ public class ChatAttachAlertDocumentLayout extends ChatAttachAlert.AttachAlertLa
         themeDescriptions.add(new ThemeDescription(listView, ThemeDescription.FLAG_IMAGECOLOR | ThemeDescription.FLAG_BACKGROUNDFILTER, new Class[]{SharedDocumentCell.class}, new String[]{"thumbImageView"}, null, null, null, Theme.key_files_folderIconBackground));
         themeDescriptions.add(new ThemeDescription(listView, ThemeDescription.FLAG_TEXTCOLOR, new Class[]{SharedDocumentCell.class}, new String[]{"extTextView"}, null, null, null, Theme.key_files_iconText));
         return themeDescriptions;
-    }
-
-    @Override
-    public boolean tabsFollowKeyboard() {
-        // the keyboard is for the search: the tabs stay behind it
-        return false;
     }
 }
