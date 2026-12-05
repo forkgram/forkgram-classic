@@ -437,13 +437,17 @@ public class InviteContactsActivity extends BaseFragment implements Notification
         emptyView.subtitle.setText("");
         emptyView.showProgress(ContactsController.getInstance(currentAccount).isLoadingContacts());
 
+        // [classic] #36: classic white body + themed action bar (was redesign grey on both).
+        contentView.setBackgroundColor(getThemedColor(Theme.key_windowBackgroundWhite));
+        contentView.addView(emptyView);
+
         layoutManager = new LinearLayoutManager(context, LinearLayoutManager.VERTICAL, false);
 
         adapter = new InviteAdapter(context);
 
         listView = new RecyclerListView(context);
-        listView.setSections();
-        listView.setSectionsDrawBackground(true);
+        // [classic] #19: flat full-width rows — zero the modern card inset+radius (see ThemeActivity).
+        listView.setSections(0, 0, false);
         listView.setEmptyView(emptyView);
         listView.setAdapter(adapter);
         listView.setLayoutManager(layoutManager);
