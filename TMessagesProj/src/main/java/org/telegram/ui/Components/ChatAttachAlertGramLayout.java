@@ -1,6 +1,5 @@
 package org.telegram.ui.Components;
 
-import java.util.ArrayList;
 import static org.telegram.messenger.AndroidUtilities.dp;
 import static org.telegram.messenger.AndroidUtilities.dpf2;
 import static org.telegram.messenger.LocaleController.getString;
@@ -13,6 +12,7 @@ import android.content.DialogInterface;
 import android.content.pm.ActivityInfo;
 import android.graphics.Canvas;
 import android.graphics.Paint;
+import android.graphics.Rect;
 import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
 import android.text.Editable;
@@ -140,6 +140,7 @@ public class ChatAttachAlertGramLayout extends ChatAttachAlert.AttachAlertLayout
     private DecimalFormat gramsPreviewFormat;
     private final int[] screenLocation = new int[2];
     private boolean keyboardVisible;
+    private float canvasPanTranslationY;
     private float keyboardTransitionProgress;
     private boolean panTransitionInProgress;
     private boolean panTransitionOpening;
@@ -789,20 +790,18 @@ public class ChatAttachAlertGramLayout extends ChatAttachAlert.AttachAlertLayout
         });
         dialog.create();
         final Window window = dialog.getWindow();
-        // the sheet window's part above the keyboard (its insets)
-        final int visibleWidth = parentAlert.getWindowWidth();
-        final int visibleHeight = parentAlert.getWindowHeight() - parentAlert.getSafeInsetTop()
-                - Math.max(parentAlert.getImeInsetBottom(), parentAlert.getSafeInsetBottom());
-        if (window != null && visibleWidth > 0 && visibleHeight > 0) {
+        final Rect visibleFrame = new Rect();
+        parentAlert.getWindow().getDecorView().getWindowVisibleDisplayFrame(visibleFrame);
+        if (window != null && visibleFrame.height() > 0) {
             final WindowManager.LayoutParams params = window.getAttributes();
             final View decor = window.getDecorView();
             decor.measure(
-                    MeasureSpec.makeMeasureSpec(params.width > 0 ? params.width : visibleWidth,
+                    MeasureSpec.makeMeasureSpec(params.width > 0 ? params.width : visibleFrame.width(),
                             params.width > 0 ? MeasureSpec.EXACTLY : MeasureSpec.AT_MOST),
-                    MeasureSpec.makeMeasureSpec(visibleHeight, MeasureSpec.AT_MOST)
+                    MeasureSpec.makeMeasureSpec(visibleFrame.height(), MeasureSpec.AT_MOST)
             );
             params.gravity = Gravity.TOP | Gravity.CENTER_HORIZONTAL;
-            params.y = Math.max(0, (visibleHeight - decor.getMeasuredHeight()) / 2);
+            params.y = Math.max(0, (visibleFrame.height() - decor.getMeasuredHeight()) / 2);
             window.setAttributes(params);
         }
         dialog.show();
@@ -840,10 +839,10 @@ public class ChatAttachAlertGramLayout extends ChatAttachAlert.AttachAlertLayout
         amountEdit.setShowSoftInputOnFocus(true);
         parentAlert.makeFocusable(amountEdit, true);
         amountEdit.requestFocus();
-        parentAlert.showSoftInput(amountEdit);
+        AndroidUtilities.showKeyboard(amountEdit);
         amountEdit.postDelayed(() -> {
             if (!destroyed && !amountKeyboardSuppressed && !parentAlert.isDismissed() && layoutShown && commentDialog == null && amountEdit.hasFocus() && isShown()) {
-                parentAlert.showSoftInput(amountEdit);
+                AndroidUtilities.showKeyboard(amountEdit);
             }
         }, 220);
     }
@@ -1329,8 +1328,6 @@ public class ChatAttachAlertGramLayout extends ChatAttachAlert.AttachAlertLayout
         amountEdit.setShowSoftInputOnFocus(true);
         pendingKeyboardRequest = false;
         panTransitionInProgress = false;
-        interrupted = false;
-        hasFramePlaces = false;
         finishTransitionOnLayout = false;
         center.setTranslationY(0);
         bottomContainer.setTranslationY(0);
@@ -1418,7 +1415,7 @@ public class ChatAttachAlertGramLayout extends ChatAttachAlert.AttachAlertLayout
             pendingKeyboardRequest = false;
             cancelPendingCommentAlert();
             amountEdit.clearFocus();
-            parentAlert.hideSoftInput(amountEdit);
+            AndroidUtilities.hideKeyboard(amountEdit);
             return true;
         }
         return super.onBackPressed();
@@ -1442,14 +1439,14 @@ public class ChatAttachAlertGramLayout extends ChatAttachAlert.AttachAlertLayout
         }
         moreItem.setVisibility(View.GONE);
 //        inlineMoreItem.setVisibility(View.GONE);
-        parentAlert.hideSoftInput(amountEdit);
+        AndroidUtilities.hideKeyboard(amountEdit);
         amountEdit.clearFocus();
     }
 
     private void lockPortraitIfNeeded() {
         // The shorter display side is the height in landscape, regardless of current rotation.
-        if (portraitLockedActivity != null || parentAlert.isLargeScreen()
-                || Math.min(parentAlert.getWindowWidth(), parentAlert.getWindowHeight()) >= dp(700)) {
+        if (portraitLockedActivity != null || AndroidUtilities.isTablet()
+                || Math.min(AndroidUtilities.displaySize.x, AndroidUtilities.displaySize.y) >= dp(700)) {
             return;
         }
         Activity activity = AndroidUtilities.findActivity(getContext());
@@ -1479,7 +1476,7 @@ public class ChatAttachAlertGramLayout extends ChatAttachAlert.AttachAlertLayout
 
     @Override
     protected void dispatchDraw(Canvas canvas) {
-        final float actionBarAlpha = parentAlert.getHeaderAlpha();
+        final float actionBarAlpha = parentAlert.actionBar.getAlpha();
         final float inlineAlpha = 1.0f - actionBarAlpha;
 //        inlineMoreItem.setAlpha(inlineAlpha);
 //        inlineMoreItem.setScaleX(0.8f + 0.2f * inlineAlpha);
@@ -1507,17 +1504,6 @@ public class ChatAttachAlertGramLayout extends ChatAttachAlert.AttachAlertLayout
     }
 
     @Override
-    public boolean usesSimpleHeader() {
-        return false;
-    }
-
-    @Override
-    protected void collectCaptureViews(ArrayList<View> out) {
-        out.add(contentContainer);
-        out.add(recipientView);
-    }
-
-    @Override
     public int needsActionBar() {
         return 1;
     }
@@ -1541,11 +1527,11 @@ public class ChatAttachAlertGramLayout extends ChatAttachAlert.AttachAlertLayout
 
     @Override
     public int getCurrentItemTop() {
-        int top = contentContainer.getTop() + (int) contentContainer.getTranslationY();
+        int top = contentContainer.getTop();
         if (top <= 0) {
             top = getListTopPadding();
         }
-        top -= parentAlert.getSafeInsetTop() + dp(12);
+        top -= AndroidUtilities.statusBarHeight + dp(12);
         return Math.max(0, top) + dp(13);
     }
 
@@ -1568,14 +1554,15 @@ public class ChatAttachAlertGramLayout extends ChatAttachAlert.AttachAlertLayout
         if (keyboardVisible) {
             padding = dp(56);
             parentAlert.setAllowNestedScroll(false);
-        } else if (parentAlert.isLandscapeSheet()) {
+        } else if (!AndroidUtilities.isTablet()
+                && AndroidUtilities.displaySize.x > AndroidUtilities.displaySize.y) {
             padding = (int) (availableHeight / 3.5f);
             parentAlert.setAllowNestedScroll(true);
         } else {
             padding = availableHeight / 5 * 2;
             parentAlert.setAllowNestedScroll(true);
         }
-        padding = Math.max(0, padding - dp(1)) + parentAlert.getSafeInsetTop();
+        padding = Math.max(0, padding - dp(1)) + AndroidUtilities.statusBarHeight;
 
         final FrameLayout.LayoutParams layoutParams =
                 (FrameLayout.LayoutParams) contentContainer.getLayoutParams();
@@ -1584,12 +1571,12 @@ public class ChatAttachAlertGramLayout extends ChatAttachAlert.AttachAlertLayout
             contentContainer.setLayoutParams(layoutParams);
         }
 
-        final int inlineTop = Math.max(0, padding - parentAlert.getSafeInsetTop() + dp(4));
+        final int inlineTop = Math.max(0, padding - AndroidUtilities.statusBarHeight + dp(4));
         final FrameLayout.LayoutParams recipientLayoutParams = (FrameLayout.LayoutParams) recipientView.getLayoutParams();
         // The parent already places this layout below the status bar. Use the
         // action bar's content height here so the gap is independent of that inset.
         final int recipientTop = Math.max(0, keyboardVisible
-                ? parentAlert.getLegacyHeaderRowHeight() + dp(4)
+                ? ActionBar.getCurrentActionBarHeight() + dp(4)
                 : inlineTop - dp(4));
         if (recipientLayoutParams.topMargin != recipientTop) {
             recipientLayoutParams.topMargin = recipientTop;
@@ -1600,53 +1587,24 @@ public class ChatAttachAlertGramLayout extends ChatAttachAlert.AttachAlertLayout
     }
 
     @Override
-    public int getImeMode() {
-        // the footer and the recipient move between their places with and without the keyboard
-        return IME_RESIZE;
-    }
-
-    @Override
-    public void onKeyboardTransitionStart(boolean visible) {
+    public void onPanTransitionStart(boolean keyboardVisible, int contentHeight) {
         panTransitionInProgress = true;
         finishTransitionOnLayout = false;
-        panTransitionOpening = visible;
-        keyboardTransitionProgress = visible ? 0.0f : 1.0f;
-        hasFramePlaces = false;
-        if (interrupted) {
-            // the last move was cut short: this one starts where that one was
-            interrupted = false;
-            transitionFromBottomY = interruptedBottomY;
-            transitionFromRecipientY = interruptedRecipientY;
-            contentTopFrom = interruptedContentTop - contentContainer.getTop();
-        } else {
-            transitionFromBottomY = hasSettledGeometry ? settledBottomY : getBottomYOnScreen();
-            transitionFromRecipientY = hasSettledGeometry ? settledRecipientY : getScreenY(recipientView);
-            // the content (and the sheet's top with it) moves from its last place to the new one with the keyboard
-            contentTopFrom = settledContentTop >= 0 ? settledContentTop - contentContainer.getTop() : 0;
-        }
+        panTransitionOpening = keyboardVisible;
+        keyboardTransitionProgress = keyboardVisible ? 0.0f : 1.0f;
+        transitionFromBottomY = hasSettledGeometry ? settledBottomY : getBottomYOnScreen();
+        transitionFromRecipientY = hasSettledGeometry ? settledRecipientY : getScreenY(recipientView);
         transitionToBottomY = getBottomYOnScreen() - bottomContainer.getTranslationY();
         transitionToRecipientY = getScreenY(recipientView) - recipientView.getTranslationY();
         updateKeyboardTransitionPositions();
     }
 
-    /** Where the footer, the recipient and the content were in the move's last frame, for a next move that cuts it short. */
-    private boolean interrupted, hasFramePlaces;
-    private float interruptedBottomY, interruptedRecipientY, interruptedContentTop;
-
     @Override
-    public void onKeyboardTransitionEnd() {
+    public void onPanTransitionEnd() {
         if (!panTransitionInProgress) {
             return;
         }
-        final float progress = panTransitionOpening ? keyboardTransitionProgress : 1.0f - keyboardTransitionProgress;
-        // the places of the last frame, for a next move that starts right after this end (after its layout); an end not
-        // followed by a start (a reset, a dismiss) forgets them
-        interrupted = progress < 0.999f && hasFramePlaces;
-        if (interrupted) {
-            post(() -> interrupted = false);
-        }
         panTransitionInProgress = false;
-        applyContentTopOffset();
         final float bottomBaseY = getBottomYOnScreen() - bottomContainer.getTranslationY();
         bottomContainer.setTranslationY(transitionToBottomY - bottomBaseY);
         final float recipientBaseY = getScreenY(recipientView) - recipientView.getTranslationY();
@@ -1656,26 +1614,14 @@ public class ChatAttachAlertGramLayout extends ChatAttachAlert.AttachAlertLayout
     }
 
     @Override
-    public void onKeyboardTransition(float visibility, float lag) {
-        keyboardTransitionProgress = visibility;
+    public void onContainerTranslationUpdated(
+            float currentPanTranslationY,
+            float progress,
+            boolean keyboardVisible
+    ) {
+        canvasPanTranslationY = currentPanTranslationY;
+        keyboardTransitionProgress = progress;
         updateKeyboardTransitionPositions();
-        interruptedBottomY = getBottomYOnScreen();
-        interruptedRecipientY = getScreenY(recipientView);
-        interruptedContentTop = contentContainer.getTop() + contentContainer.getTranslationY();
-        hasFramePlaces = true;
-    }
-
-    /** The content's top at its last settled place, and how far it is from the new one as the keyboard starts. */
-    private int settledContentTop = -1;
-    private float contentTopFrom;
-
-    private void applyContentTopOffset() {
-        final float progress = panTransitionOpening ? keyboardTransitionProgress : 1.0f - keyboardTransitionProgress;
-        final float offset = panTransitionInProgress ? contentTopFrom * (1.0f - progress) : 0;
-        if (contentContainer.getTranslationY() != offset) {
-            contentContainer.setTranslationY(offset);
-            parentAlert.updateLayout(this, false, 0);
-        }
     }
 
     private void rememberSettledGeometry() {
@@ -1690,7 +1636,6 @@ public class ChatAttachAlertGramLayout extends ChatAttachAlert.AttachAlertLayout
         }
         settledBottomY = getBottomYOnScreen();
         settledRecipientY = getScreenY(recipientView);
-        settledContentTop = contentContainer.getTop();
         hasSettledGeometry = true;
     }
 
@@ -1744,11 +1689,10 @@ public class ChatAttachAlertGramLayout extends ChatAttachAlert.AttachAlertLayout
         view.getLocationOnScreen(screenLocation);
         // Keep keyboard geometry independent of the sheet's exit, otherwise
         // its compensation pins the recipient/footer on screen during dismissal.
-        return y + screenLocation[1] - parentAlert.getGramSendExitTranslationY();
+        return y + screenLocation[1] + canvasPanTranslationY - parentAlert.getGramSendExitTranslationY();
     }
 
     private void updateKeyboardTransitionPositions() {
-        applyContentTopOffset();
         if (!panTransitionInProgress || center.getHeight() <= 0 || bottomContainer.getHeight() <= 0) {
             return;
         }
@@ -1861,6 +1805,6 @@ public class ChatAttachAlertGramLayout extends ChatAttachAlert.AttachAlertLayout
         NotificationCenter.getInstance(currentAccount).removeObserver(this, NotificationCenter.walletUpdate);
         final ActionBarMenu menu = parentAlert.actionBar.createMenu();
         menu.removeView(moreItem);
-        parentAlert.hideSoftInput(amountEdit);
+        AndroidUtilities.hideKeyboard(amountEdit);
     }
 }
