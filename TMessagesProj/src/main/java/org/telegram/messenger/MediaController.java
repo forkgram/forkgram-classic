@@ -234,10 +234,17 @@ public class MediaController implements AudioManager.OnAudioFocusChangeListener,
 
         /** The photos for the viewer: of a snapshot album, rows get entries only when the viewer reaches them. */
         public List<Object> photosForViewer() {
+            return photosForViewer(Collections.emptyList());
+        }
+
+        public List<Object> photosForViewer(List<Object> leadingPhotos) {
             if (album != null) {
-                return new GalleryPhotoList(Collections.emptyList(), album.items, pool);
+                return new GalleryPhotoList(leadingPhotos, album.items, pool);
             }
-            return new ArrayList<>(photos);
+            ArrayList<Object> result = new ArrayList<>(leadingPhotos.size() + photos.size());
+            result.addAll(leadingPhotos);
+            result.addAll(photos);
+            return result;
         }
     }
 
