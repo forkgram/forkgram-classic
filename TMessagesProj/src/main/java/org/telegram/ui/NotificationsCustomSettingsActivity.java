@@ -430,7 +430,8 @@ public class NotificationsCustomSettingsActivity extends BaseFragment implements
         emptyView.showTextView();
 
         listView = new RecyclerListView(context);
-        listView.setSections();
+        // [classic] #5: flat full-width rows — zero the modern card inset+radius (see ThemeActivity).
+        listView.setSections(0, 0, false);
 //        listView.setTranslateSelector(true);
         listView.setEmptyView(emptyView);
         listView.setSectionsDrawBackground(true);

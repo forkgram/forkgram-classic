@@ -379,7 +379,13 @@ public class Browser {
             uri = UrlTracking.cleanOpened(uri);
         }
         String browserPackage = getBrowserPackageName(browser);
-        if (browserPackage != null) {
+        final boolean preferSystemBrowser = MessagesController.getGlobalMainSettings().getBoolean(
+            "disableDefaultInAppBrowser", org.telegram.messenger.BuildConfig.SKIP_INTERNAL_BROWSER_BY_DEFAULT);
+        final String urlScheme = uri.getScheme();
+        final boolean openExternalWeb = preferSystemBrowser && !internalUri
+            && (urlScheme == null || "https".equalsIgnoreCase(urlScheme) || "http".equalsIgnoreCase(urlScheme))
+            && !isTonsite(uri.toString());
+        if (browserPackage != null || openExternalWeb) {
             tryTelegraph = false;
             _allowCustom = false;
         }
@@ -498,7 +504,7 @@ public class Browser {
                 allowInAppBrowser && BubbleActivity.instance == null &&
                 uri != null && MessagesController.getInstance(currentAccount).isWebBrowserOpenInApp(uri.toString()) &&
                 TextUtils.isEmpty(browserPackage) &&
-                !MessagesController.getGlobalMainSettings().getBoolean("disableDefaultInAppBrowser", org.telegram.messenger.BuildConfig.SKIP_INTERNAL_BROWSER_BY_DEFAULT) &&
+                !preferSystemBrowser &&
                 (uri.getScheme() == null || "https".equals(uri.getScheme()) || "http".equals(uri.getScheme()) || "tonsite".equals(uri.getScheme()))
                 ||
                 isTonsite(uri.toString())
