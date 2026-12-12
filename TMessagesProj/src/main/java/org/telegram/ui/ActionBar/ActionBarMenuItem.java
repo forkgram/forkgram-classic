@@ -494,15 +494,7 @@ public class ActionBarMenuItem extends FrameLayout {
         }
         rect = new Rect();
         location = new int[2];
-        popupLayout = new ActionBarPopupWindow.ActionBarPopupWindowLayout(getContext(), R.drawable.popup_fixed_alert4, resourcesProvider, ActionBarPopupWindow.ActionBarPopupWindowLayout.FLAG_USE_SWIPEBACK);
-
-        if (subMenuFactory != null) {
-            popupLayout.setBackground(subMenuFactory.create(popupLayout, true)
-                    .setColorProvider(subMenuProvider)
-                    .setRadius(dp(12))
-                    .setPadding(dp(8)));
-        }
-
+        popupLayout = new ActionBarPopupWindow.ActionBarPopupWindowLayout(getContext(), R.drawable.popup_fixed_alert2, resourcesProvider, ActionBarPopupWindow.ActionBarPopupWindowLayout.FLAG_USE_SWIPEBACK);
         popupLayout.setOnTouchListener((v, event) -> {
             if (event.getActionMasked() == MotionEvent.ACTION_DOWN) {
                 if (popupWindow != null && popupWindow.isShowing()) {
@@ -875,7 +867,7 @@ public class ActionBarMenuItem extends FrameLayout {
 
     @Nullable
     MenuOverlayHost getSubMenuOverlayHost() {
-        return subMenuOverlayProvider != null && parentMenu != null ? parentMenu.parentActionBar : null;
+        return null; // Classic ActionBar keeps its popup window; SimpleActionBarMenuItem supplies an overlay host.
     }
 
     boolean canOpenSubMenuOverlay() {

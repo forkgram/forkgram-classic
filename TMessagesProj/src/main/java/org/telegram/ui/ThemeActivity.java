@@ -1205,11 +1205,15 @@ public class ThemeActivity extends BaseFragment implements NotificationCenter.No
         listAdapter = new ListAdapter(context);
 
         FrameLayout frameLayout = new FrameLayout(context);
+        // [classic] #136: legacy sections paint rows, not the screen behind them.
+        ThemeBind.backgroundColor(frameLayout, Theme.key_windowBackgroundGray, getResourceProvider());
         fragmentView = frameLayout;
 
         listView = new RecyclerListView(context);
-        listView.setSections();
-        listView.setSectionsDrawBackground(true);
+        // [classic] #5: restore edge-to-edge rows on the Chat Settings screen — zero the modern
+        // ListSectionsDecoration dp(12) horizontal inset and dp(16) card corner radius while keeping
+        // the section-paint path (so cells keep their backgrounds). 12.1.1 had full-width rows.
+        listView.setSections(0, 0, false);
         listView.setLayoutManager(layoutManager = new LinearLayoutManager(context, LinearLayoutManager.VERTICAL, false));
         listView.setVerticalScrollBarEnabled(false);
         listView.setAdapter(listAdapter);

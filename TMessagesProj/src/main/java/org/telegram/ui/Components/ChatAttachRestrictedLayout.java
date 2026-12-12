@@ -1,6 +1,5 @@
 package org.telegram.ui.Components;
 
-import java.util.ArrayList;
 import android.content.Context;
 import android.graphics.Canvas;
 import android.graphics.Color;
@@ -90,12 +89,6 @@ public class ChatAttachRestrictedLayout extends ChatAttachAlert.AttachAlertLayou
             }
         });
         addView(listView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT));
-        addCaptureScrolledView(listView);
-    }
-
-    @Override
-    protected void collectCaptureViews(ArrayList<View> out) {
-        out.add(progressView);
     }
 
 
@@ -138,13 +131,13 @@ public class ChatAttachRestrictedLayout extends ChatAttachAlert.AttachAlertLayou
     @Override
     public void onPreMeasure(int availableWidth, int availableHeight) {
         super.onPreMeasure(availableWidth, availableHeight);
-        int newSize = Math.max(0, availableHeight - parentAlert.getHeaderRowHeight());
+        int newSize = Math.max(0, availableHeight - ActionBar.getCurrentActionBarHeight());
         if (gridExtraSpace != newSize) {
             gridExtraSpace = newSize;
             adapter.notifyDataSetChanged();
         }
         int paddingTop;
-        if (parentAlert.isLandscapeSheet()) {
+        if (!AndroidUtilities.isTablet() && AndroidUtilities.displaySize.x > AndroidUtilities.displaySize.y) {
             paddingTop = (int) (availableHeight / 3.5f);
         } else {
             paddingTop = (availableHeight / 5 * 2);

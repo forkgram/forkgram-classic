@@ -413,8 +413,8 @@ public class ContactsActivity extends BaseFragment implements FactorAnimator.Tar
                 checkUi_floatingButtonPosition();
             }
         };
-        listView.setSections();
-        ThemeBind.backgroundColor(contentView, Theme.key_windowBackgroundGray, getResourceProvider());
+        listView.disableSections();
+        ThemeBind.backgroundColor(contentView, Theme.key_windowBackgroundWhite, getResourceProvider());
 
         FlickerLoadingView flickerLoadingView = new FlickerLoadingView(context);
         flickerLoadingView.setViewType(FlickerLoadingView.PROFILE_SEARCH_CELL);

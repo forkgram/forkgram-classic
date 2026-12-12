@@ -3281,9 +3281,7 @@ public class TopicsFragment extends BaseFragment implements NotificationCenter.N
             }
         }
 
-        @Override
         public void updateColors() {
-            super.updateColors();
             try {
                 if (hidden != null) {
                     setHiddenT();
