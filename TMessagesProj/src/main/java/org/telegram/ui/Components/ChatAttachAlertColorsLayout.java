@@ -38,7 +38,7 @@ public class ChatAttachAlertColorsLayout extends ChatAttachAlert.AttachAlertLayo
         gridView = new RecyclerListView(context, resourcesProvider) {
             @Override
             public boolean onTouchEvent(MotionEvent e) {
-                if (e.getAction() == MotionEvent.ACTION_DOWN && e.getY() < parentAlert.getSheetMetrics().itemTop[0] - AndroidUtilities.dp(80)) {
+                if (e.getAction() == MotionEvent.ACTION_DOWN && e.getY() < parentAlert.scrollOffsetY[0] - AndroidUtilities.dp(80)) {
                     return false;
                 }
                 return super.onTouchEvent(e);
@@ -46,7 +46,7 @@ public class ChatAttachAlertColorsLayout extends ChatAttachAlert.AttachAlertLayo
 
             @Override
             public boolean onInterceptTouchEvent(MotionEvent e) {
-                if (e.getAction() == MotionEvent.ACTION_DOWN && e.getY() < parentAlert.getSheetMetrics().itemTop[0] - AndroidUtilities.dp(80)) {
+                if (e.getAction() == MotionEvent.ACTION_DOWN && e.getY() < parentAlert.scrollOffsetY[0] - AndroidUtilities.dp(80)) {
                     return false;
                 }
                 return super.onInterceptTouchEvent(e);
@@ -65,7 +65,6 @@ public class ChatAttachAlertColorsLayout extends ChatAttachAlert.AttachAlertLayo
         gridView.setVerticalScrollBarEnabled(false);
         ThemeBind.listGlowColor(gridView, Theme.key_dialogScrollGlow, resourcesProvider);
         addView(gridView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT));
-        addCaptureScrolledView(gridView);
         gridView.setOnScrollListener(new RecyclerView.OnScrollListener() {
 
             boolean parentPinnedToTop;
@@ -81,10 +80,10 @@ public class ChatAttachAlertColorsLayout extends ChatAttachAlert.AttachAlertLayo
             @Override
             public void onScrollStateChanged(RecyclerView recyclerView, int newState) {
                 if (newState == RecyclerView.SCROLL_STATE_IDLE) {
-                    int offset = parentAlert.getSheetHeaderOffset();
+                    int offset = AndroidUtilities.dp(13) + (parentAlert.selectedMenuItem != null ? AndroidUtilities.dp(parentAlert.selectedMenuItem.getAlpha() * 26) : 0);
                     int backgroundPaddingTop = parentAlert.getBackgroundPaddingTop();
-                    int top = parentAlert.getSheetMetrics().itemTop[0] - backgroundPaddingTop - offset;
-                    if (top + backgroundPaddingTop < parentAlert.getHeaderRowHeight()) {
+                    int top = parentAlert.scrollOffsetY[0] - backgroundPaddingTop - offset;
+                    if (top + backgroundPaddingTop < ActionBar.getCurrentActionBarHeight()) {
                         RecyclerListView.Holder holder = (RecyclerListView.Holder) gridView.findViewHolderForAdapterPosition(0);
                         if (holder != null && holder.itemView.getTop() > AndroidUtilities.dp(7)) {
                             gridView.smoothScrollBy(0, holder.itemView.getTop() - AndroidUtilities.dp(7));
@@ -136,11 +135,6 @@ public class ChatAttachAlertColorsLayout extends ChatAttachAlert.AttachAlertLayo
     }
 
     @Override
-    protected void collectCaptureViews(ArrayList<View> out) {
-        out.add(gridView);
-    }
-
-    @Override
     public int needsActionBar() {
         return 1;
     }
@@ -183,15 +177,15 @@ public class ChatAttachAlertColorsLayout extends ChatAttachAlert.AttachAlertLayo
 
     @Override
     public void onPreMeasure(int availableWidth, int availableHeight) {
-        if (parentAlert.isLargeScreen()) {
+        if (AndroidUtilities.isTablet()) {
             itemsPerRow = 4;
-        } else if (parentAlert.isWindowLandscape()) {
+        } else if (AndroidUtilities.displaySize.x > AndroidUtilities.displaySize.y) {
             itemsPerRow = 4;
         } else {
             itemsPerRow = 3;
         }
         LayoutParams layoutParams = (LayoutParams) getLayoutParams();
-        layoutParams.topMargin = parentAlert.getHeaderRowHeight();
+        layoutParams.topMargin = ActionBar.getCurrentActionBarHeight();
 
         int itemSize = (availableWidth - AndroidUtilities.dp(6 * 2) - AndroidUtilities.dp(5 * 2)) / itemsPerRow;
         if (this.itemSize != itemSize) {
@@ -201,9 +195,9 @@ public class ChatAttachAlertColorsLayout extends ChatAttachAlert.AttachAlertLayo
         layoutManager.setSpanCount(Math.max(1, itemSize * itemsPerRow + AndroidUtilities.dp(5) * (itemsPerRow - 1)));
         int rows = (int) Math.ceil((adapter.getItemCount() - 1) / (float) itemsPerRow);
         int contentSize = rows * itemSize + (rows - 1) * AndroidUtilities.dp(5);
-        int newSize = Math.max(0, availableHeight - contentSize - parentAlert.getHeaderRowHeight() - AndroidUtilities.dp(48 + 12));
+        int newSize = Math.max(0, availableHeight - contentSize - ActionBar.getCurrentActionBarHeight() - AndroidUtilities.dp(48 + 12));
         int paddingTop;
-        if (parentAlert.isLandscapeSheet()) {
+        if (!AndroidUtilities.isTablet() && AndroidUtilities.displaySize.x > AndroidUtilities.displaySize.y) {
             paddingTop = (int) (availableHeight / 3.5f);
         } else {
             paddingTop = (availableHeight / 5 * 2);
@@ -281,9 +275,9 @@ public class ChatAttachAlertColorsLayout extends ChatAttachAlert.AttachAlertLayo
     @Override
     public void onShow(ChatAttachAlert.AttachAlertLayout previousLayout) {
         try {
-            parentAlert.simpleActionBar.getTitleTextView().setBuildFullLayout(true);
+            parentAlert.actionBar.getTitleTextView().setBuildFullLayout(true);
         } catch (Exception ignore) {}
-        setHeaderTitle(LocaleController.getString(R.string.SelectColor));
+        parentAlert.actionBar.setTitle(LocaleController.getString(R.string.SelectColor));
         layoutManager.scrollToPositionWithOffset(0, 0);
     }
 }

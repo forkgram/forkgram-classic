@@ -8,8 +8,6 @@
 
 package org.telegram.ui.ActionBar;
 
-import static org.telegram.messenger.AndroidUtilities.dp;
-
 import android.animation.Animator;
 import android.animation.AnimatorSet;
 import android.app.Activity;
@@ -17,6 +15,7 @@ import android.app.Dialog;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
+import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.Paint;
 import android.graphics.RectF;
@@ -25,29 +24,25 @@ import android.os.Build;
 import android.os.Bundle;
 import android.os.Trace;
 import android.text.TextUtils;
-import android.view.Gravity;
 import android.view.Menu;
+import android.view.Gravity;
 import android.view.MotionEvent;
-import android.view.ScrollCaptureSession;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.ViewParent;
 import android.view.Window;
 import android.view.accessibility.AccessibilityManager;
 import android.widget.FrameLayout;
-import android.widget.ScrollView;
 
 import androidx.annotation.CallSuper;
-import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.core.graphics.ColorUtils;
 import androidx.core.graphics.Insets;
-import androidx.core.view.WindowInsetsCompat;
 
 import org.telegram.messenger.AccountInstance;
 import org.telegram.messenger.AndroidUtilities;
-import org.telegram.messenger.ApplicationLoader;
 import org.telegram.messenger.BuildConfig;
+import org.telegram.messenger.ApplicationLoader;
 import org.telegram.messenger.ContactsController;
 import org.telegram.messenger.DownloadController;
 import org.telegram.messenger.FileLoader;
@@ -63,13 +58,8 @@ import org.telegram.messenger.NotificationsController;
 import org.telegram.messenger.SecretChatHelper;
 import org.telegram.messenger.SendMessagesHelper;
 import org.telegram.messenger.UserConfig;
-import org.telegram.messenger.utils.LeakDetector;
 import org.telegram.tgnet.ConnectionsManager;
 import org.telegram.ui.ArticleViewer;
-import org.telegram.ui.Components.Bulletin;
-import org.telegram.ui.Components.BulletinFactory;
-import org.telegram.ui.Components.blur3.drawable.BlurredBackgroundDrawable;
-import org.telegram.ui.Components.blur3.drawable.color.impl.BlurredBackgroundProviderImpl;
 import org.telegram.ui.Components.LayoutHelper;
 import org.telegram.ui.Components.RecyclerListView;
 import org.telegram.ui.Components.SectionsScrollView;
@@ -77,14 +67,17 @@ import org.telegram.ui.Components.blur3.drawable.color.BlurredBackgroundColorPro
 import org.telegram.ui.LaunchActivity;
 import org.telegram.ui.Stories.StoryViewer;
 import org.telegram.ui.bots.BotWebViewAttachedSheet;
-import org.telegram.utils.glass.BaseFragmentSimpleGlass;
+import org.telegram.ui.iv.RichCommand;
 import org.telegram.utils.glass.GlassEngine;
+import org.telegram.utils.glass.BaseFragmentSimpleGlass;
 
 import java.util.ArrayList;
 import java.util.HashSet;
 
 public abstract class BaseFragment {
 
+    // forkgram-classic: upstream callers (QrActivity, attached sheets) read
+    // this flag from outside the BaseFragment hierarchy; keep public.
     public boolean isFinished;
     protected boolean finishing;
     public Dialog visibleDialog;
@@ -93,8 +86,6 @@ public abstract class BaseFragment {
     public View fragmentView;
     protected INavigationLayout parentLayout;
     protected ActionBar actionBar;
-    /** Lightweight header of the simple glass screens, used instead of {@link #actionBar} when {@link #useSimpleActionBar()}. */
-    protected SimpleActionBar simpleActionBar;
     protected boolean inPreviewMode;
     protected boolean inMenuMode;
     protected boolean inBubbleMode;
@@ -107,7 +98,6 @@ public abstract class BaseFragment {
     protected boolean fragmentBeginToShow;
     private boolean removingFromStack;
     private PreviewDelegate previewDelegate;
-    protected View navigationBarFadeView;
     protected Theme.ResourcesProvider resourceProvider;
     private boolean isFullyVisible;
 //    public ArrayList<StoryViewer> storyViewerStack;
@@ -138,7 +128,10 @@ public abstract class BaseFragment {
 
         default void setLastVisible(boolean lastVisible) {};
 
-        default public BulletinFactory getBulletinFactory() {
+        // forkgram-classic: upstream OAuthSheet expects the attached sheet
+        // to expose its own bulletin factory. Default to null; concrete
+        // sheets can override if they actually own a factory.
+        default org.telegram.ui.Components.BulletinFactory getBulletinFactory() {
             return null;
         }
     }
@@ -222,22 +215,12 @@ public abstract class BaseFragment {
     }
 
     public BaseFragment() {
-        this(null);
+        classGuid = ConnectionsManager.generateClassGuid();
     }
 
     public BaseFragment(Bundle args) {
         arguments = args;
         classGuid = ConnectionsManager.generateClassGuid();
-        if (BuildConfig.DEBUG_PRIVATE_VERSION) {
-            LeakDetector.getInstance().add(this);
-        }
-
-        Bulletin.addDelegate(this, new Bulletin.Delegate() {
-            @Override
-            public int getBottomOffset(int tag) {
-                return isSupportEdgeToEdge() ? AndroidUtilities.navigationBarHeight : 0;
-            }
-        });
     }
 
     public void setCurrentAccount(int account) {
@@ -272,6 +255,9 @@ public abstract class BaseFragment {
     }
 
     protected final GlassEngine glassEngine = new GlassEngine();
+    protected SimpleActionBar simpleActionBar;
+    protected View navigationBarFadeView;
+    protected Insets mSystemInsets = Insets.NONE;
 
     public View performCreateView(Context context) {
         if (!BuildConfig.DEBUG_PRIVATE_VERSION) {
@@ -291,41 +277,37 @@ public abstract class BaseFragment {
 
     private View performCreateViewImpl(Context context) {
         final View view = createView(context);
+        if (useSimpleActionBar()) {
+            final RecyclerListView listViewForGlass = getListViewForSimpleGlass();
+            final SectionsScrollView scrollViewForGlass = getScrollViewForSimpleGlass();
 
-        final RecyclerListView listViewForGlass = getListViewForSimpleGlass();
-        final SectionsScrollView scrollViewForGlass = getScrollViewForSimpleGlass();
+            listViewForSimpleGlass = listViewForGlass != null ? listViewForGlass : scrollViewForGlass;
+            if (listViewForSimpleGlass != null && view instanceof FrameLayout) {
+                final BaseFragmentSimpleGlass simpleGlass = getBaseSimpleGlass();
 
-        listViewForSimpleGlass = listViewForGlass != null ? listViewForGlass : scrollViewForGlass;
-        if (listViewForSimpleGlass != null && view instanceof FrameLayout) {
-            final BaseFragmentSimpleGlass simpleGlass = getBaseSimpleGlass();
+                final View header = simpleActionBar != null ? simpleActionBar : actionBar;
+                if (listViewForGlass != null) {
+                    simpleGlass.setViews((FrameLayout) view, listViewForGlass, header, resourceProvider);
+                } else if (scrollViewForGlass != null) {
+                    simpleGlass.setViews((FrameLayout) view, scrollViewForGlass, header, resourceProvider);
+                }
 
-            final View header = simpleActionBar != null ? simpleActionBar : actionBar;
-            if (listViewForGlass != null) {
-                simpleGlass.setViews((FrameLayout) view, listViewForGlass, header, resourceProvider);
-            } else if (scrollViewForGlass != null) {
-                simpleGlass.setViews((FrameLayout) view, scrollViewForGlass, header, resourceProvider);
-            }
+                if (useFadeDrawableForActionBar() && header != null) {
+                    header.setBackground(simpleGlass.createActionBarFadeDrawable(header));
+                }
+                BaseFragmentSimpleGlass.setListViewParams(listViewForSimpleGlass, mSystemInsets.top, mSystemInsets.bottom, ActionBar.getCurrentActionBarHeight(), 0);
 
-            if (useFadeDrawableForActionBar() && header != null) {
-                header.setBackground(simpleGlass.createActionBarFadeDrawable(header));
-            }
-            BaseFragmentSimpleGlass.setListViewParams(listViewForSimpleGlass, getSimpleGlassTopInset(), mSystemInsets.bottom, ActionBar.getCurrentActionBarHeight(), 0);
-
-            if (drawEdgeNavigationBar()) {
-                navigationBarFadeView = new View(context);
-                navigationBarFadeView.setBackground(simpleGlass.createNavigationBarFadeDrawable(navigationBarFadeView));
-                FrameLayout.LayoutParams lp = LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 0, Gravity.BOTTOM);
-                lp.height = mSystemInsets.bottom;
-                ((FrameLayout) view).addView(navigationBarFadeView, lp);
+                if (drawEdgeNavigationBar()) {
+                    navigationBarFadeView = new View(context);
+                    navigationBarFadeView.setBackground(simpleGlass.createNavigationBarFadeDrawable(navigationBarFadeView));
+                    FrameLayout.LayoutParams lp = LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 0, Gravity.BOTTOM);
+                    lp.height = mSystemInsets.bottom;
+                    ((FrameLayout) view).addView(navigationBarFadeView, lp);
+                }
             }
         }
-
         onViewCreated(view);
         return view;
-    }
-
-    protected boolean useFadeDrawableForActionBar() {
-        return true;
     }
 
     @CallSuper
@@ -350,6 +332,13 @@ public abstract class BaseFragment {
     }
 
     public boolean isSwipeBackEnabled(MotionEvent event) {
+        return true;
+    }
+
+    // Whether a swipe at this touch position is allowed to open the left navigation drawer.
+    // Fragments that consume horizontal swipes themselves (e.g. folder switching) can restrict
+    // drawer opening to the left screen edge so the rest of the area stays free for their gesture.
+    public boolean isDrawerOpenSwipeEnabled(MotionEvent event) {
         return true;
     }
 
@@ -380,10 +369,11 @@ public abstract class BaseFragment {
     public void setInPreviewMode(boolean value) {
         inPreviewMode = value;
         if (actionBar != null) {
-            actionBar.setOccupyStatusBar(!inPreviewMode);
-        }
-        if (simpleActionBar != null) {
-            simpleActionBar.setOccupyStatusBar(!inPreviewMode);
+            if (inPreviewMode) {
+                actionBar.setOccupyStatusBar(false);
+            } else {
+                actionBar.setOccupyStatusBar(Build.VERSION.SDK_INT >= 21);
+            }
         }
     }
 
@@ -426,6 +416,12 @@ public abstract class BaseFragment {
             AndroidUtilities.removeFromParent(simpleActionBar);
             simpleActionBar = null;
         }
+        if (simpleMenuOverlay != null) {
+            simpleMenuOverlay.close(false);
+            simpleMenuOverlay = null;
+        }
+        navigationBarFadeView = null;
+        listViewForSimpleGlass = null;
         clearSheets();
         parentLayout = null;
     }
@@ -502,15 +498,6 @@ public abstract class BaseFragment {
         return false;
     }
 
-    /**
-     * Whether an {@link org.telegram.ui.Components.ItemOptions} item lifted out of this screen's content passes under the
-     * views declaring themselves {@link org.telegram.ui.Components.ItemOptions.ScrimOccluder} (glass pills floating over
-     * the content) instead of being clipped to the content's rect. For screens whose content runs under its header.
-     */
-    public boolean clipsScrimUnderOccluders() {
-        return false;
-    }
-
     public SimpleActionBar createSimpleActionBar(Context context) {
         final SimpleActionBar simpleActionBar = new SimpleActionBar(context, getResourceProvider());
         if (inPreviewMode || inBubbleMode || parentLayout != null && parentLayout.isLayersLayout()) {
@@ -567,12 +554,12 @@ public abstract class BaseFragment {
 
     public ActionBar createActionBar(Context context) {
         ActionBar actionBar = new ActionBar(context, getResourceProvider());
-        ThemeBind.backgroundColor(actionBar, Theme.key_actionBarDefault, themedColors);
-        ThemeBind.actionBarItemsBackgroundColor(actionBar, Theme.key_actionBarDefaultSelector, themedColors, false);
-        ThemeBind.actionBarItemsBackgroundColor(actionBar, Theme.key_actionBarActionModeDefaultSelector, themedColors, true);
-        ThemeBind.actionBarItemsColor(actionBar, Theme.key_actionBarDefaultIcon, themedColors, false);
-        ThemeBind.actionBarItemsColor(actionBar, Theme.key_actionBarActionModeDefaultIcon, themedColors, true);
-        if (inPreviewMode || inBubbleMode || parentLayout != null && parentLayout.isLayersLayout()) {
+        actionBar.setBackgroundColor(getThemedColor(Theme.key_actionBarDefault));
+        actionBar.setItemsBackgroundColor(getThemedColor(Theme.key_actionBarDefaultSelector), false);
+        actionBar.setItemsBackgroundColor(getThemedColor(Theme.key_actionBarActionModeDefaultSelector), true);
+        actionBar.setItemsColor(getThemedColor(Theme.key_actionBarDefaultIcon), false);
+        actionBar.setItemsColor(getThemedColor(Theme.key_actionBarActionModeDefaultIcon), true);
+        if (inPreviewMode || inBubbleMode) {
             actionBar.setOccupyStatusBar(false);
         }
         return actionBar;
@@ -648,12 +635,9 @@ public abstract class BaseFragment {
         if (actionBar != null) {
             actionBar.setEnabled(false);
         }
-        if (simpleActionBar != null) {
-            simpleActionBar.setEnabled(false);
-        }
 
         if (hasForceLightStatusBar() && !AndroidUtilities.isTablet() && getParentLayout().getLastFragment() == this && getParentActivity() != null && !finishing) {
-            AndroidUtilities.setLightStatusBar(getParentActivity(), Theme.getColor(Theme.key_actionBarDefault) == Color.WHITE);
+            AndroidUtilities.setLightStatusBar(getParentActivity().getWindow(), Theme.getColor(Theme.key_actionBarDefault) == Color.WHITE);
         }
 
         if (sheetsStack != null) {
@@ -694,9 +678,6 @@ public abstract class BaseFragment {
     public void onPause() {
         if (actionBar != null) {
             actionBar.onPause();
-        }
-        if (simpleMenuOverlay != null) {
-            simpleMenuOverlay.close(false);
         }
         isPaused = true;
         try {
@@ -740,24 +721,18 @@ public abstract class BaseFragment {
 
     }
 
-    /**
-     * Closes a menu open in the screen's overlay. A back press must close it first: a focused text field in it
-     * (a search of the menu) keeps the keys, so the press reaches the screen (or its sheet) instead of the overlay.
-     */
-    public boolean closeOpenMenuOverlay(boolean invoked) {
-        if (simpleMenuOverlay != null && simpleMenuOverlay.isOpened()) {
-            if (invoked) simpleMenuOverlay.close(true);
-            return true;
-        }
-        return false;
-    }
-
+    // forkgram-classic: upstream callers pass a `boolean invoked` flag that
+    // indicates whether the back gesture has been consumed. Classic fragments
+    // don't care — forward to the no-arg method.
     public boolean onBackPressed(boolean invoked) {
-        if (closeOpenMenuOverlay(invoked)) {
+        if (simpleActionBar != null && simpleActionBar.onBackPressed()) {
             return false;
         }
-        if (hasShownSheet()) {
-            if (invoked) closeSheet();
+        return onBackPressed();
+    }
+
+    public boolean onBackPressed() {
+        if (closeSheet()) {
             return false;
         }
         return true;
@@ -806,10 +781,6 @@ public abstract class BaseFragment {
             }
         }
         return null;
-    }
-
-    public FrameLayout getBulletinLayoutContainer() {
-        return getLayoutContainer();
     }
 
     public boolean presentFragmentAsPreview(BaseFragment fragment) {
@@ -898,6 +869,10 @@ public abstract class BaseFragment {
 
     }
 
+    public void onSlideProgressFront(boolean isOpen, float progress) {
+
+    }
+
     public void onTransitionAnimationProgress(boolean isOpen, float progress) {
 
     }
@@ -918,8 +893,8 @@ public abstract class BaseFragment {
         AccessibilityManager mgr = (AccessibilityManager) ApplicationLoader.applicationContext.getSystemService(Context.ACCESSIBILITY_SERVICE);
         if (mgr.isEnabled()) {
             ActionBar actionBar = getActionBar();
-            if (actionBar != null || simpleActionBar != null) {
-                String title = actionBar != null ? actionBar.getTitle() : simpleActionBar.getTitle();
+            if (actionBar != null) {
+                String title = actionBar.getTitle();
                 if (!TextUtils.isEmpty(title)) {
                     setParentActivityTitle(title);
                 }
@@ -931,17 +906,9 @@ public abstract class BaseFragment {
             c.run();
         }
         updateSheetsVisibility();
-        checkSystemBarColors();
     }
 
-    protected void checkSystemBarColors() {
-        Activity activity = getParentActivity();
-        if (activity instanceof LaunchActivity) {
-            ((LaunchActivity) activity).checkSystemBarColors(true, true, true);
-        }
-    }
-
-    protected void updateSheetsVisibility() {
+    private void updateSheetsVisibility() {
         if (sheetsStack == null) return;
         for (int i = 0; i < sheetsStack.size(); ++i) {
             AttachedSheet sheet = sheetsStack.get(i);
@@ -1072,10 +1039,6 @@ public abstract class BaseFragment {
         return getAccountInstance().getMessagesController();
     }
 
-    public GiftAuctionController getGiftAuctionsController() {
-        return getAccountInstance().getGiftAuctionsController();
-    }
-
     protected ContactsController getContactsController() {
         return getAccountInstance().getContactsController();
     }
@@ -1106,6 +1069,36 @@ public abstract class BaseFragment {
 
     public FileLoader getFileLoader() {
         return getAccountInstance().getFileLoader();
+    }
+
+    // forkgram-classic: upstream DialogsActivity (and others) queries the
+    // per-account gift-auction controller via this BaseFragment helper.
+    public GiftAuctionController getGiftAuctionsController() {
+        return getAccountInstance().getGiftAuctionsController();
+    }
+
+    // forkgram-classic: upstream DialogsActivity overrides this to push the
+    // title overlay into the dialog-stories cell as well; the base impl just
+    // forwards to the action bar.
+    public void setTitleOverlayText(String title, int titleId, Runnable action) {
+        if (actionBar != null) {
+            actionBar.setTitleOverlayText(title, titleId, action);
+        }
+    }
+
+    // forkgram-classic: upstream ViewPagerActivity overrides this guard;
+    // base impl gates the overlay on whether the action bar is attached.
+    public void setTitleOverlayTextIfActionBarAttached(String title, int titleId, Runnable action) {
+        if (actionBar != null && actionBar.shouldAddToContainer()) {
+            setTitleOverlayText(title, titleId, action);
+        }
+    }
+
+    // forkgram-classic: upstream callers (ViewPagerActivity, sheets,
+    // story viewer) request a re-evaluation of the status/nav bar tints
+    // after content changes. The classic action bar drives those colours
+    // itself — accept as a no-op extension point.
+    public void checkSystemBarColors() {
     }
 
     protected SecretChatHelper getSecretChatHelper() {
@@ -1142,6 +1135,8 @@ public abstract class BaseFragment {
 
     }
 
+    // forkgram-classic: upstream MainTabsActivity calls this from outside
+    // the BaseFragment hierarchy; relax to public.
     public Animator getCustomSlideTransition(boolean topFragment, boolean backAnimation, float distanceToMove) {
         return null;
     }
@@ -1151,6 +1146,10 @@ public abstract class BaseFragment {
     }
 
     public void prepareFragmentToSlide(boolean topFragment, boolean beginSlide) {
+
+    }
+
+    public void setProgressToDrawerOpened(float v) {
 
     }
 
@@ -1192,11 +1191,11 @@ public abstract class BaseFragment {
                 super.onCreate(savedInstanceState);
                 actionBarLayout[0].setWindow(bottomSheet[0].getWindow());
                 if (params == null || !params.occupyNavigationBar) {
-                    fixNavigationBarKey(Theme.key_dialogBackgroundGray);
+                    fixNavigationBar(Theme.getColor(Theme.key_dialogBackgroundGray, fragment.getResourceProvider()));
                 } else {
                     AndroidUtilities.setLightNavigationBar(bottomSheet[0], true);
                 }
-                AndroidUtilities.setLightStatusBar(this, fragment.isLightStatusBar());
+                AndroidUtilities.setLightStatusBar(getWindow(), fragment.isLightStatusBar());
                 fragment.onBottomSheetCreated();
             }
 
@@ -1231,13 +1230,6 @@ public abstract class BaseFragment {
             @Override
             public void onBackPressed() {
                 if (actionBarLayout[0] == null || actionBarLayout[0].getFragmentStack().size() <= 1) {
-                    // the screen's open menu or its header's search field closes first, the sheet stays
-                    if (actionBarLayout[0] != null && !actionBarLayout[0].getFragmentStack().isEmpty()) {
-                        final BaseFragment fragment = actionBarLayout[0].getFragmentStack().get(0);
-                        if (fragment.closeOpenMenuOverlay(true) || fragment.simpleActionBar != null && fragment.simpleActionBar.onBackPressed()) {
-                            return;
-                        }
-                    }
                     super.onBackPressed();
                 } else {
                     actionBarLayout[0].onBackPressed();
@@ -1290,19 +1282,6 @@ public abstract class BaseFragment {
         return Theme.getColor(key, getResourceProvider());
     }
 
-    /**
-     * Theme provider for ThemeBind bindings that resolves through getThemedColor() (subclasses override it). A named
-     * class held by this fragment (not a lambda): bindings keep it weakly, so it lives exactly as long as the fragment.
-     */
-    private final Theme.ResourcesProvider themedColors = new ThemedColors();
-
-    private class ThemedColors implements Theme.ResourcesProvider {
-        @Override
-        public int getColor(int key) {
-            return getThemedColor(key);
-        }
-    }
-
     public Paint getThemedPaint(String paintKey) {
         Paint paint = getResourceProvider() != null ? getResourceProvider().getPaint(paintKey) : null;
         return paint != null ? paint : Theme.getThemePaint(paintKey);
@@ -1332,11 +1311,126 @@ public abstract class BaseFragment {
         return color;
     }
 
-    public void setNavigationBarColor(int color) {
-        if (isSupportEdgeToEdge()) {
-            return;
-        }
+    // forkgram-classic: shim for upstream BottomSheet which queries this.
+    // Classic fragments don't draw to the system bars edge-to-edge.
+    public boolean isSupportEdgeToEdge() {
+        return false;
+    }
 
+    // forkgram-classic: 12.9.2 replaced the boolean above with this enum and moved
+    // upstream's readers to it; MainTabsActivity, PremiumPreviewFragment and
+    // QrActivity override it. Classic keeps 12.1.1 inset handling, so nothing here
+    // reads it. Deliberately NOT derived from isSupportEdgeToEdge() in either
+    // direction: MainTabsActivity overrides only this one — and overrode neither
+    // before the bump — so deriving would flip the boolean to true and change
+    // classic's bottom-tabs layout.
+    public EdgeToEdgeSupportMode getEdgeToEdgeSupportMode() {
+        return EdgeToEdgeSupportMode.NONE;
+    }
+
+    // forkgram-classic: upstream DialogsActivity overrides this to opt out of
+    // drawing into the gesture navigation strip. Default false matches the
+    // classic look (system bar paints its own background).
+    public boolean drawEdgeNavigationBar() {
+        return false;
+    }
+
+    // forkgram-classic: upstream BaseFragment fires onInsets after window
+    // insets are dispatched. Classic fragments handle insets via the
+    // legacy keyboard-height tracker; provide an extension point so
+    // subclass overrides resolve, but don't dispatch from here.
+    private @Nullable BaseFragmentSimpleGlass simpleGlass;
+
+    public BlurredBackgroundColorProvider getItemOptionsGlassColors() {
+        return null;
+    }
+
+    protected BaseFragmentSimpleGlass getBaseSimpleGlass() {
+        if (simpleGlass == null) {
+            simpleGlass = new BaseFragmentSimpleGlass(glassEngine, () -> getThemedColor(Theme.key_windowBackgroundGray));
+        }
+        return simpleGlass;
+    }
+
+    /**
+     * A glass of the parent over this fragment, e.g. the tabs, on the capture of the simple glass: its area in the
+     * coordinates of the fragment's view, null for none. Does nothing without the simple glass.
+     */
+    public void setParentGlass(@Nullable RectF position, @Nullable Runnable onCaptured) {
+        if (simpleGlass != null) {
+            glassEngine.setExternalCapturePosition(position);
+            simpleGlass.setOnCaptured(onCaptured);
+        }
+    }
+
+    private ViewGroup listViewForSimpleGlass;
+
+    @Nullable
+    protected RecyclerListView getListViewForSimpleGlass() {
+        return null;
+    }
+
+    @Nullable
+    protected SectionsScrollView getScrollViewForSimpleGlass() {
+        return null;
+    }
+
+
+    protected boolean useFadeDrawableForActionBar() {
+        return true;
+    }
+
+    public void onInsets(int left, int top, int right, int bottom) {
+    }
+
+    // forkgram-classic: upstream CallLogActivity wires this method
+    // reference into ViewCompat.setOnApplyWindowInsetsListener. Provide
+    // a default implementation that forwards to onInsets so subclasses
+    // can rely on either entry point.
+    public androidx.core.view.WindowInsetsCompat onInsetsInternal(android.view.View view, androidx.core.view.WindowInsetsCompat insets) {
+        if (insets != null) {
+            final Insets sys = useSimpleActionBar()
+                    ? AndroidUtilities.getDefaultWindowInsets(insets, false)
+                    : insets.getInsets(androidx.core.view.WindowInsetsCompat.Type.systemBars());
+            mSystemInsets = sys;
+            if (listViewForSimpleGlass != null) {
+                BaseFragmentSimpleGlass.setListViewParams(listViewForSimpleGlass, sys.top, sys.bottom, ActionBar.getCurrentActionBarHeight(), 0);
+            }
+            if (navigationBarFadeView != null) {
+                navigationBarFadeView.getLayoutParams().height = sys.bottom;
+                navigationBarFadeView.setVisibility(sys.bottom >= AndroidUtilities.dp(40) ? View.VISIBLE : View.GONE);
+            }
+            onInsets(sys.left, sys.top, sys.right, sys.bottom);
+        }
+        return insets;
+    }
+
+    // forkgram-classic: upstream owns getBulletinLayoutContainer() (Bulletin's
+    // anchor) and getBottomInset(). [classic] #68: anchor bulletins to the
+    // fragment view's PARENT, the ActionBarLayout container, as upstream does.
+    // The fragmentView itself broke twice: ChatActivity's
+    // SizeNotifierFrameLayout lays unknown children below its own bottom edge
+    // (y=2492..2660 in a 0..2361 container), putting the toast under the
+    // navigation bar; and a ScrollView fragmentView (IntroActivity) threw
+    // "ScrollView can host only one direct child". The parent is a plain
+    // FrameLayout — the geometry Bulletin.Delegate offsets assume.
+    public android.widget.FrameLayout getBulletinLayoutContainer() {
+        return getLayoutContainer();
+    }
+
+    public int getBottomInset() {
+        // [classic] #68: do NOT add the live navigation-bar inset here. Classic keeps the
+        // ActionBarLayout container that hosts fragment views inset-fitted, so its bottom edge
+        // already sits at the top of the navigation bar (measured: container 0..2361 on a
+        // 2424px screen with a 63px gesture inset) -- unlike upstream, whose container extends
+        // behind the bar and therefore has to add the inset back. Bulletin offsets are measured
+        // from that container, so returning the inset here double-counts it and floats toasts a
+        // nav-bar height above the input bar. Keep the dispatched value (0 in classic, since
+        // USE_LEGACY_SYSTEM_INSETS is false).
+        return AndroidUtilities.navigationBarHeight;
+    }
+
+    public void setNavigationBarColor(int color) {
         Activity activity = getParentActivity();
         if (activity instanceof LaunchActivity) {
             LaunchActivity launchActivity = (LaunchActivity) activity;
@@ -1345,14 +1439,12 @@ public abstract class BaseFragment {
             if (activity != null) {
                 Window window = activity.getWindow();
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && window != null && window.getNavigationBarColor() != color) {
-                    // window.setNavigationBarColor(color);
+                    window.setNavigationBarColor(color);
+                    final float brightness = AndroidUtilities.computePerceivedBrightness(color);
+                    AndroidUtilities.setLightNavigationBar(window.getDecorView(), brightness >= 0.721f);
                 }
             }
         }
-
-        final float brightness = AndroidUtilities.computePerceivedBrightness(color);
-        AndroidUtilities.setLightNavigationBar(activity, brightness >= 0.721f);
-
         if (parentLayout != null) {
             parentLayout.setNavigationBarColor(color);
         }
@@ -1394,8 +1486,6 @@ public abstract class BaseFragment {
         int key = Theme.key_actionBarDefault;
         if (actionBar != null && actionBar.isActionModeShowed()) {
             key = Theme.key_actionBarActionModeDefault;
-        } else if (simpleActionBar != null) {
-            key = Theme.key_windowBackgroundGray;
         }
         if (resourcesProvider != null) {
             color = resourcesProvider.getColorOrDefault(key);
@@ -1403,6 +1493,10 @@ public abstract class BaseFragment {
             color = Theme.getColor(key, null, true);
         }
         return ColorUtils.calculateLuminance(color) > 0.7f;
+    }
+
+    public void drawOverlay(Canvas canvas, View parent) {
+
     }
 
     public void setPreviewOpenedProgress(float progress) {
@@ -1499,6 +1593,12 @@ public abstract class BaseFragment {
         void finishFragment();
     }
 
+    // forkgram-classic: upstream FragmentContextView passes the account id;
+    // classic 12.1.1 stores account separately. Accept and ignore.
+    public StoryViewer getOrCreateStoryViewer(int account) {
+        return getOrCreateStoryViewer();
+    }
+
     public StoryViewer getOrCreateStoryViewer() {
         if (sheetsStack == null) {
             sheetsStack = new ArrayList<>();
@@ -1516,99 +1616,6 @@ public abstract class BaseFragment {
             updateSheetsVisibility();
         }
         return storyViewer;
-    }
-
-    public StoryViewer getOrCreateStoryViewer(int account) {
-        if (sheetsStack == null) {
-            sheetsStack = new ArrayList<>();
-        }
-        StoryViewer storyViewer = null;
-        if (!sheetsStack.isEmpty() && sheetsStack.get(sheetsStack.size() - 1) instanceof StoryViewer) {
-            storyViewer = (StoryViewer) sheetsStack.get(sheetsStack.size() - 1);
-        }
-        if (storyViewer != null && storyViewer.currentAccount != account) {
-            storyViewer.close(true);
-            removeSheet(storyViewer);
-            storyViewer = null;
-        }
-        if (storyViewer == null) {
-            storyViewer = new StoryViewer(this);
-            if (parentLayout != null && parentLayout.isSheet()) {
-                storyViewer.fromBottomSheet = true;
-            }
-            sheetsStack.add(storyViewer);
-            updateSheetsVisibility();
-        }
-        return storyViewer;
-    }
-
-    private @Nullable BaseFragmentSimpleGlass simpleGlass;
-
-    /**
-     * The colours of the glass of this screen's long-press menus ({@code ItemOptions}), the look of its header's menus;
-     * null for the usual popup menus.
-     */
-    @Nullable
-    public BlurredBackgroundColorProvider getItemOptionsGlassColors() {
-        return null;
-    }
-
-    protected BaseFragmentSimpleGlass getBaseSimpleGlass() {
-        if (simpleGlass == null) {
-            simpleGlass = new BaseFragmentSimpleGlass(glassEngine, () -> getThemedColor(Theme.key_windowBackgroundGray));
-        }
-        return simpleGlass;
-    }
-
-    /**
-     * A bulletin of this screen with the simple glass goes on its glass, like the header; its usual background stays on
-     * other screens, or when the bulletin has a background of its own.
-     */
-    public void setupBulletinGlass(@NonNull Bulletin bulletin) {
-        final Bulletin.Layout layout = bulletin.getLayout();
-        if (simpleGlass == null || fragmentView == null || layout == null || !layout.canHaveGlassBackground()) {
-            return;
-        }
-        final BlurredBackgroundDrawable glass = simpleGlass.factory.create(layout)
-            .setColorProvider(BlurredBackgroundProviderImpl.bulletin(getResourceProvider()))
-            .setRadius(dp(bulletin.isPillStyle() ? 24 : 16));
-        layout.setGlassBackground(glass, () -> glassEngine.unregisterDrawable(glass));
-    }
-
-    /**
-     * A glass of the parent over this fragment, e.g. the tabs, on the capture of the simple glass: its area in the
-     * coordinates of the fragment's view, null for none. Does nothing without the simple glass.
-     */
-    public void setParentGlass(@Nullable RectF position, @Nullable Runnable onCaptured) {
-        if (simpleGlass != null) {
-            glassEngine.setExternalCapturePosition(position);
-            simpleGlass.setOnCaptured(onCaptured);
-        }
-    }
-
-    private ViewGroup listViewForSimpleGlass;
-
-    @Nullable
-    protected RecyclerListView getListViewForSimpleGlass() {
-        return null;
-    }
-
-    @Nullable
-    protected SectionsScrollView getScrollViewForSimpleGlass() {
-        return null;
-    }
-
-
-    public void setTitleOverlayTextIfActionBarAttached(String title, int titleId, Runnable action) {
-        if (actionBar != null && actionBar.shouldAddToContainer()) {
-            setTitleOverlayText(title, titleId, action);
-        }
-    }
-
-    public void setTitleOverlayText(String title, int titleId, Runnable action) {
-        if (actionBar != null) {
-            actionBar.setTitleOverlayText(title, titleId, action);
-        }
     }
 
     public void removeSheet(BaseFragment.AttachedSheet sheet) {
@@ -1642,20 +1649,10 @@ public abstract class BaseFragment {
         return storyViewer;
     }
 
+    // forkgram-classic: Browser checks `fragment.getArticleViewer()` to decide
+    // whether to route a URL into an open instant-view. Pinned 12.1.1 has no
+    // such accessor — return null so Browser falls back to the system browser.
     public ArticleViewer getArticleViewer() {
-        if (getLastSheet() instanceof ArticleViewer.Sheet && getLastSheet().isShown()) {
-            return ((ArticleViewer.Sheet) getLastSheet()).getArticleViewer();
-        }
-        if (
-            parentLayout instanceof ActionBarLayout &&
-            ((ActionBarLayout) parentLayout).getSheetFragment(false) != null &&
-            ((ActionBarLayout) parentLayout).getSheetFragment(false).getLastSheet() instanceof ArticleViewer.Sheet
-        ) {
-            ArticleViewer.Sheet lastSheet = (ArticleViewer.Sheet) ((ActionBarLayout) parentLayout).getSheetFragment(false).getLastSheet();
-            if (lastSheet.isShown()) {
-                return lastSheet.getArticleViewer();
-            }
-        }
         return null;
     }
 
@@ -1697,75 +1694,24 @@ public abstract class BaseFragment {
         public boolean occupyNavigationBar;
     }
 
-    public EdgeToEdgeSupportMode getEdgeToEdgeSupportMode() {
-        return isSupportEdgeToEdge() ?
-            EdgeToEdgeSupportMode.VERTICAL :
-            EdgeToEdgeSupportMode.NONE;
+    // forkgram-classic: keep the normal bulletin background and content clipping.
+    public void setupBulletinGlass(org.telegram.ui.Components.Bulletin bulletin) {
     }
 
-    @Deprecated
-    public boolean isSupportEdgeToEdge() {
-        // warn: overridden method must return a constant
+    public boolean clipsScrimUnderOccluders() {
         return false;
     }
 
-    public boolean drawEdgeNavigationBar() {
-        return isSupportEdgeToEdge();
-    }
+    // forkgram-classic: 12.9 Bulletin stores its delegate on the fragment instead of a
+    // static map; carry the pair on the pinned BaseFragment so Bulletin keeps working.
+    private org.telegram.ui.Components.Bulletin.Delegate bulletinDelegate;
 
-    protected Insets mSystemInsets = Insets.NONE;
-
-    /**
-     * The top inset of a simple glass list: the header's. A header occupying the status bar keeps its row under it even
-     * where the window gives the fragment no top inset (a sheet), and the list starts under that row.
-     */
-    private int getSimpleGlassTopInset() {
-        if (simpleActionBar != null && simpleActionBar.getOccupyStatusBar()) {
-            return Math.max(mSystemInsets.top, AndroidUtilities.statusBarHeight);
-        }
-        return mSystemInsets.top;
-    }
-
-    public WindowInsetsCompat onInsetsInternal(@NonNull View view, @NonNull WindowInsetsCompat windowInsets) {
-        // stable: bars hidden over the fragment (the photo viewer hiding its controls) do not move its content
-        // away from the headers, which keep their place under the status bar
-        final Insets insets = AndroidUtilities.getDefaultWindowInsets(windowInsets, false);
-        mSystemInsets = insets;
-        if (listViewForSimpleGlass != null) {
-            BaseFragmentSimpleGlass.setListViewParams(listViewForSimpleGlass, getSimpleGlassTopInset(), mSystemInsets.bottom, ActionBar.getCurrentActionBarHeight(), 0);
-        }
-        if (navigationBarFadeView != null) {
-            final int visibility = mSystemInsets.bottom >= dp(40) ? View.VISIBLE : View.GONE;
-            navigationBarFadeView.getLayoutParams().height = mSystemInsets.bottom;
-            navigationBarFadeView.setVisibility(visibility);
-        }
-
-        onInsets(insets.left, insets.top, insets.right, bottomInset = insets.bottom);
-        return WindowInsetsCompat.CONSUMED;
-    }
-
-    private int bottomInset;
-    public int getBottomInset() {
-        return bottomInset;
-    }
-
-    public void onInsets(int left, int top, int right, int bottom) {
-
-    }
-
-
-    private Bulletin.Delegate bulletinDelegate;
-
-    public void setBulletinDelegate(Bulletin.Delegate bulletinDelegate) {
+    public void setBulletinDelegate(org.telegram.ui.Components.Bulletin.Delegate bulletinDelegate) {
         this.bulletinDelegate = bulletinDelegate;
     }
 
-    public Bulletin.Delegate getBulletinDelegate() {
+    public org.telegram.ui.Components.Bulletin.Delegate getBulletinDelegate() {
         return bulletinDelegate;
     }
 
-
-    protected void dumpCanvas() {
-        AndroidUtilities.dumpCanvas(fragmentView);
-    }
 }
