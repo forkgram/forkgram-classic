@@ -206,6 +206,7 @@ public class SessionsActivity extends BaseFragment implements NotificationCenter
 
     @Override
     public View createView(Context context) {
+        useClassicSimpleActionBar(true);
         setHasOwnBackground(true);
         globalFlickerLoadingView = new FlickerLoadingView(context);
         globalFlickerLoadingView.setIsSingleCell(true);
@@ -248,7 +249,8 @@ public class SessionsActivity extends BaseFragment implements NotificationCenter
                 return getThemedColor(Theme.key_listSelector);
             }
         };
-        listView.setSections();
+        // [classic] #5: flat full-width rows — zero the modern card inset+radius (see ThemeActivity).
+        listView.setSections(0, 0, false);
         listView.setLayoutManager(new LinearLayoutManager(context, LinearLayoutManager.VERTICAL, false) {
             @Override
             public boolean supportsPredictiveItemAnimations() {

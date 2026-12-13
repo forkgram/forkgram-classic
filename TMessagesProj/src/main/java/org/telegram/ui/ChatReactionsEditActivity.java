@@ -236,8 +236,7 @@ public class ChatReactionsEditActivity extends BaseFragment implements Notificat
             cell.setChecked(nc, true);
         });
         ll.addView(listView, LayoutHelper.createFrameMatchParent());
-        listView.setSections();
-        listView.setSectionsDrawBackground(true);
+        listView.disableSections();
         fragmentView = contentView = ll;
 
         updateColors();
