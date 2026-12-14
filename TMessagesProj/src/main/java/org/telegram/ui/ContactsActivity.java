@@ -68,7 +68,6 @@ import org.telegram.messenger.UserObject;
 import org.telegram.messenger.Utilities;
 import org.telegram.tgnet.TLRPC;
 import org.telegram.ui.ActionBar.ActionBar;
-import org.telegram.utils.glass.BaseFragmentSimpleGlass;
 import org.telegram.utils.glass.source.GlassSourceRenderNode;
 import org.telegram.ui.ActionBar.SimpleActionBarMenuItem;
 import org.telegram.ui.ActionBar.SimpleActionBarMenu;
@@ -250,6 +249,10 @@ public class ContactsActivity extends BaseFragment implements FactorAnimator.Tar
 
     @Override
     public View createView(Context context) {
+        final boolean classicHeader = !hasMainTabs && (!destroyAfterSelect || createSecretChat);
+        if (classicHeader) {
+            useClassicSimpleActionBar(true);
+        }
         searching = false;
         searchWas = false;
 
@@ -287,7 +290,8 @@ public class ContactsActivity extends BaseFragment implements FactorAnimator.Tar
         });
 
         final SimpleActionBarMenu menu = simpleActionBar.createMenu();
-        searchItem = menu.addItem(search_button, R.drawable.outline_header_search);
+        searchItem = menu.addItem(search_button, classicHeader
+                ? R.drawable.msg_search : R.drawable.outline_header_search);
         searchItem.setContentDescription(getString(R.string.SearchContacts));
         searchItem.setIsSearchField(true).setActionBarMenuItemSearchListener(new ActionBarMenuItem.ActionBarMenuItemSearchListener() {
             @Override
@@ -413,8 +417,8 @@ public class ContactsActivity extends BaseFragment implements FactorAnimator.Tar
                 checkUi_floatingButtonPosition();
             }
         };
-        listView.setSections();
-        ThemeBind.backgroundColor(contentView, Theme.key_windowBackgroundGray, getResourceProvider());
+        listView.disableSections();
+        ThemeBind.backgroundColor(contentView, Theme.key_windowBackgroundWhite, getResourceProvider());
 
         FlickerLoadingView flickerLoadingView = new FlickerLoadingView(context);
         flickerLoadingView.setViewType(FlickerLoadingView.PROFILE_SEARCH_CELL);
@@ -1369,7 +1373,9 @@ public class ContactsActivity extends BaseFragment implements FactorAnimator.Tar
     private int statusBarInset;
 
     private void checkUi_listViewPadding() {
-        BaseFragmentSimpleGlass.setListViewParams(listView, statusBarInset, navigationBarHeight, ActionBar.getCurrentActionBarHeight(), additionNavigationBarHeight);
+        if (listView != null) {
+            setSimpleActionBarListParams(listView, statusBarInset, navigationBarHeight, additionNavigationBarHeight);
+        }
     }
 
     private boolean lastIsEmpty;
