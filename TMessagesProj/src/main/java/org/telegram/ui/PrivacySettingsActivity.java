@@ -288,6 +288,7 @@ public class PrivacySettingsActivity extends BaseFragment implements Notificatio
 
     @Override
     public View createView(Context context) {
+        useClassicSimpleActionBar(true);
         setHasOwnBackground(true);
 
         simpleActionBar.setBackButtonImage(R.drawable.ic_ab_back);
@@ -310,8 +311,11 @@ public class PrivacySettingsActivity extends BaseFragment implements Notificatio
         FrameLayout frameLayout = (FrameLayout) fragmentView;
 
         listView = new RecyclerListView(context);
-        listView.setSections();
-        listView.setSectionsDrawBackground(true);
+        // [classic] #136: the flat section decorator paints rows, not the gaps behind captions.
+        ThemeBind.backgroundColor(listView, Theme.key_windowBackgroundGray, getResourceProvider());
+        // [classic] #5: keep rows flat and full-width.
+        // [classic] #137: simple-bar screens do not have a legacy action bar.
+        listView.setSections(0, 0, false);
         listView.setLayoutManager(layoutManager = new LinearLayoutManager(context, LinearLayoutManager.VERTICAL, false) {
             @Override
             public boolean supportsPredictiveItemAnimations() {

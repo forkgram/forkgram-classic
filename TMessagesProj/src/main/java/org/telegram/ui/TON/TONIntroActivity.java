@@ -195,6 +195,7 @@ public class TONIntroActivity extends GradientHeaderActivity implements Notifica
 
     @Override
     public View createView(Context context) {
+        useClassicSimpleActionBar(false);
         useFillLastLayoutManager = false;
         particlesViewHeight = dp(32 + 190 + 16);
         scrollCoordinator = new SiblingRecyclerPagerLayout(context);
