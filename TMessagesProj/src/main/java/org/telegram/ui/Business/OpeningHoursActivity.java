@@ -83,7 +83,8 @@ public class OpeningHoursActivity extends BaseFragment implements NotificationCe
         FrameLayout contentView = new FrameLayout(context);
 
         listView = new UniversalRecyclerView(this, this::fillItems, this::onClick, null);
-        listView.setSections();
+        // [classic] #5: flat full-width rows — zero the modern card inset+radius (see ThemeActivity).
+        listView.setSections(0, 0, false);
         listView.adapter.setApplyBackground(false);
         listView.setSectionsDrawBackground(true);
         contentView.addView(listView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT));
