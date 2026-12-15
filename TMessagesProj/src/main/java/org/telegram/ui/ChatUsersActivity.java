@@ -642,6 +642,7 @@ public class ChatUsersActivity extends BaseFragment implements NotificationCente
 
     @Override
     public View createView(Context context) {
+        useClassicSimpleActionBar(true);
         setHasOwnBackground(true);
         searching = false;
 
@@ -741,6 +742,7 @@ public class ChatUsersActivity extends BaseFragment implements NotificationCente
 
         fragmentView = new FrameLayout(context);
         FrameLayout frameLayout = (FrameLayout) fragmentView;
+        ThemeBind.backgroundColor(frameLayout, Theme.key_windowBackgroundGray, getResourceProvider());
 
         FrameLayout progressLayout = new FrameLayout(context);
         flickerLoadingView = new FlickerLoadingView(context);
@@ -748,7 +750,7 @@ public class ChatUsersActivity extends BaseFragment implements NotificationCente
         flickerLoadingView.showDate(false);
         flickerLoadingView.setUseHeaderOffset(false);
         flickerLoadingView.setColors(Theme.key_actionBarDefaultSubmenuBackground, Theme.key_listSelector, Theme.key_listSelector);
-        progressLayout.addView(flickerLoadingView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT, Gravity.NO_GRAVITY, 12, 30, 12, 0));
+        progressLayout.addView(flickerLoadingView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT, Gravity.NO_GRAVITY, 12, 0, 12, 0));
 
         progressBar = new RadialProgressView(context);
         progressLayout.addView(progressBar, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, Gravity.CENTER));
@@ -774,8 +776,8 @@ public class ChatUsersActivity extends BaseFragment implements NotificationCente
                 }
             }
         };
-        listView.setSections();
-        listView.setSectionsDrawBackground(true);
+        // [classic] #5: flat full-width rows — zero the modern card inset+radius (see ThemeActivity).
+        listView.setSections(0, 0, false);
         listView.setLayoutManager(layoutManager = new LinearLayoutManager(context, LinearLayoutManager.VERTICAL, false) {
             @Override
             public int scrollVerticallyBy(int dy, RecyclerView.Recycler recycler, RecyclerView.State state) {
@@ -831,6 +833,7 @@ public class ChatUsersActivity extends BaseFragment implements NotificationCente
         listView.setVerticalScrollbarPosition(LocaleController.isRTL ? RecyclerListView.SCROLLBAR_POSITION_LEFT : RecyclerListView.SCROLLBAR_POSITION_RIGHT);
         frameLayout.addView(listView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT));
         frameLayout.addView(emptyView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT));
+        setSimpleActionBarListParams(emptyView, mSystemInsets.top, mSystemInsets.bottom, 0);
 
         listView.setOnItemClickListener((view, position, x, y) -> {
             boolean listAdapter = listView.getAdapter() == listViewAdapter;
@@ -4127,6 +4130,11 @@ public class ChatUsersActivity extends BaseFragment implements NotificationCente
     }
 
     @Override
+    protected boolean useFadeDrawableForActionBar() {
+        return false;
+    }
+
+    @Override
     public boolean isSupportEdgeToEdge() {
         return true;
     }
@@ -4135,6 +4143,14 @@ public class ChatUsersActivity extends BaseFragment implements NotificationCente
     @Override
     protected RecyclerListView getListViewForSimpleGlass() {
         return listView;
+    }
+
+    @Override
+    public void onInsets(int left, int top, int right, int bottom) {
+        super.onInsets(left, top, right, bottom);
+        if (emptyView != null) {
+            setSimpleActionBarListParams(emptyView, top, bottom, 0);
+        }
     }
 
     @Override
