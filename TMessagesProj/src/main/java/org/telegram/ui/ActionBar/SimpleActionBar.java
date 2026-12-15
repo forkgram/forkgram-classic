@@ -32,6 +32,7 @@ import android.widget.TextView;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.core.content.ContextCompat;
+import androidx.core.graphics.ColorUtils;
 
 import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.LocaleController;
@@ -107,6 +108,9 @@ public class SimpleActionBar extends FrameLayout implements FactorAnimator.Targe
     /** The title on glass of its own, see {@link #setTitleGlass}. */
     private BlurredBackgroundDrawable glassTitle;
     private boolean titleGlass;
+    private boolean classicStyle;
+    private boolean classicSolidHeader;
+    private final Paint classicHeaderPaint = new Paint();
     // the glass is there while the title is a button (its menu), it fades in and out with that
     private final AnimatedFloat titleGlassAlpha = new AnimatedFloat(this, 0, DURATION, CubicBezierInterpolator.EASE_OUT_QUINT);
     private float glassMenuRadius = -1;
@@ -160,6 +164,26 @@ public class SimpleActionBar extends FrameLayout implements FactorAnimator.Targe
         addView(backButton, LayoutHelper.createFrame(46, 46, Gravity.TOP | Gravity.LEFT));
     }
 
+    // [classic] #148: keep the header's navigation, search and menu wiring, not its glass buttons.
+    public void useClassicStyle(boolean solidHeader) {
+        if (classicStyle && classicSolidHeader == solidHeader) {
+            return;
+        }
+        classicStyle = true;
+        classicSolidHeader = solidHeader;
+        glassBack = glassMenu = glassDone = glassSearchClose = glassTitle = null;
+        updateColors();
+        requestLayout();
+    }
+
+    boolean hasClassicSolidHeader() {
+        return classicSolidHeader;
+    }
+
+    int getClassicHeaderBottom() {
+        return getRowTop() + getRowHeight();
+    }
+
     /* Glass */
 
     public void setupGlass(BlurredBackgroundDrawableViewFactory factory, BlurredBackgroundColorProvider colorProvider) {
@@ -170,7 +194,7 @@ public class SimpleActionBar extends FrameLayout implements FactorAnimator.Targe
 
     private void createButtonsGlass() {
         final BlurredBackgroundDrawableViewFactory factory = buttonsGlassFactory != null ? buttonsGlassFactory : glassFactory;
-        if (factory == null) {
+        if (factory == null || classicStyle) {
             return;
         }
         final BlurredBackgroundColorProvider buttonsColors = buttonsGlassColorProvider != null ? buttonsGlassColorProvider : glassColorProvider;
@@ -305,10 +329,18 @@ public class SimpleActionBar extends FrameLayout implements FactorAnimator.Targe
         }
     }
 
+    @Override
+    public boolean hasButtonGlass() {
+        return !classicStyle;
+    }
+
     /** A new glass drawable of a menu owned by {@code owner}, like the ones of the buttons; null without glass. */
     @Nullable
     @Override
     public BlurredBackgroundDrawable createMenuGlass(View owner) {
+        if (classicStyle) {
+            return null;
+        }
         final BlurredBackgroundDrawableViewFactory factory = menuGlassFactory != null ? menuGlassFactory : glassFactory;
         if (factory == null) {
             return null;
@@ -373,13 +405,13 @@ public class SimpleActionBar extends FrameLayout implements FactorAnimator.Targe
     /** A new glass of a menu draws flat for its first frames: the button's glass stays under it meanwhile. */
     @Override
     public boolean keepsButtonGlassUnderMenu() {
-        return true;
+        return !classicStyle;
     }
 
     /** Without {@link #setTitleGlass} the title has no glass: the glass of its menu fades in around it. */
     @Override
     public boolean hasGlassUnderMenu(@Nullable ActionBarMenuItem item) {
-        return item != null || glassTitle != null;
+        return !classicStyle && (item != null || glassTitle != null);
     }
 
     /**
@@ -507,6 +539,14 @@ public class SimpleActionBar extends FrameLayout implements FactorAnimator.Targe
     @Override
     protected void dispatchDraw(@NonNull Canvas canvas) {
         animationsAllowed = attached;
+
+        if (classicSolidHeader) {
+            classicHeaderPaint.setColor(ColorUtils.blendARGB(
+                    getThemedColor(Theme.key_actionBarDefault),
+                    getThemedColor(Theme.key_actionBarActionModeDefault),
+                    getActionModeFactor()));
+            canvas.drawRect(0, 0, getWidth(), getRowTop() + getRowHeight(), classicHeaderPaint);
+        }
 
         final int p = dp(6);
 
@@ -933,12 +973,12 @@ public class SimpleActionBar extends FrameLayout implements FactorAnimator.Targe
     }
 
     private void resolveColors() {
-        if (!hasCustomTitleColor) titleColor = getThemedColor(Theme.key_windowBackgroundWhiteBlackText);
-        if (!hasCustomSubtitleColor) subtitleColor = getThemedColor(Theme.key_windowBackgroundWhiteGrayText);
-        if (!hasCustomItemsColor) itemsColor = getThemedColor(Theme.key_windowBackgroundWhiteBlackText);
-        if (!hasCustomItemsActionModeColor) itemsActionModeColor = getThemedColor(Theme.key_windowBackgroundWhiteBlackText);
-        if (!hasCustomItemsBackgroundColor) itemsBackgroundColor = getThemedColor(Theme.key_listSelector);
-        if (!hasCustomItemsActionModeBackgroundColor) itemsActionModeBackgroundColor = getThemedColor(Theme.key_listSelector);
+        if (!hasCustomTitleColor) titleColor = getThemedColor(classicSolidHeader ? Theme.key_actionBarDefaultTitle : Theme.key_windowBackgroundWhiteBlackText);
+        if (!hasCustomSubtitleColor) subtitleColor = getThemedColor(classicSolidHeader ? Theme.key_actionBarDefaultSubtitle : Theme.key_windowBackgroundWhiteGrayText);
+        if (!hasCustomItemsColor) itemsColor = getThemedColor(classicSolidHeader ? Theme.key_actionBarDefaultIcon : Theme.key_windowBackgroundWhiteBlackText);
+        if (!hasCustomItemsActionModeColor) itemsActionModeColor = getThemedColor(classicSolidHeader ? Theme.key_actionBarActionModeDefaultIcon : Theme.key_windowBackgroundWhiteBlackText);
+        if (!hasCustomItemsBackgroundColor) itemsBackgroundColor = getThemedColor(classicSolidHeader ? Theme.key_actionBarDefaultSelector : Theme.key_listSelector);
+        if (!hasCustomItemsActionModeBackgroundColor) itemsActionModeBackgroundColor = getThemedColor(classicSolidHeader ? Theme.key_actionBarActionModeDefaultSelector : Theme.key_listSelector);
     }
 
     @Override
@@ -1762,10 +1802,11 @@ public class SimpleActionBar extends FrameLayout implements FactorAnimator.Targe
     }
 
     private void updateSearchColors() {
-        searchField.setTextColor(getThemedColor(Theme.key_windowBackgroundWhiteBlackText));
-        searchCaptionView.setTextColor(getThemedColor(Theme.key_windowBackgroundWhiteBlackText));
-        searchField.setHintTextColor(getThemedColor(Theme.key_windowBackgroundWhiteHintText));
-        searchField.setCursorColor(getThemedColor(Theme.key_windowBackgroundWhiteBlackText));
+        final int textColor = getThemedColor(classicSolidHeader ? Theme.key_actionBarDefaultSearch : Theme.key_windowBackgroundWhiteBlackText);
+        searchField.setTextColor(textColor);
+        searchCaptionView.setTextColor(textColor);
+        searchField.setHintTextColor(getThemedColor(classicSolidHeader ? Theme.key_actionBarDefaultSearchPlaceholder : Theme.key_windowBackgroundWhiteHintText));
+        searchField.setCursorColor(textColor);
         searchField.setHighlightColor(getThemedColor(Theme.key_chat_inTextSelectionHighlight));
         searchField.setHandlesColor(getThemedColor(Theme.key_chat_TextSelectionCursor));
         // the clear button is as bright as the back and the close buttons
@@ -2420,6 +2461,13 @@ public class SimpleActionBar extends FrameLayout implements FactorAnimator.Targe
             setMeasuredDimension(width, height);
         }
 
+        private int getTitleLeft(int width, int childWidth) {
+            if (!classicSolidHeader) {
+                return (width - childWidth) / 2;
+            }
+            return LocaleController.isRTL ? width - sideInset - childWidth : dp(hasBackButton() ? 72 : 18);
+        }
+
         @Override
         protected void onLayout(boolean changed, int left, int top, int right, int bottom) {
             final int width = right - left;
@@ -2432,7 +2480,7 @@ public class SimpleActionBar extends FrameLayout implements FactorAnimator.Targe
                 final int textTop = hasSubtitle
                     ? (rowHeight / 2 - view.getTextHeight()) / 2 + dp(5)
                     : (rowHeight - view.getTextHeight()) / 2;
-                final int l = (width - view.getMeasuredWidth()) / 2;
+                final int l = getTitleLeft(width, view.getMeasuredWidth());
                 final int t = textTop - view.getPaddingTop();
                 view.layout(l, t, l + view.getMeasuredWidth(), t + view.getMeasuredHeight());
             }
@@ -2442,7 +2490,7 @@ public class SimpleActionBar extends FrameLayout implements FactorAnimator.Targe
                         continue;
                     }
                     final int textTop = rowHeight / 2 + (rowHeight / 2 - view.getTextHeight()) / 2 - dp(2);
-                    final int l = (width - view.getMeasuredWidth()) / 2;
+                    final int l = getTitleLeft(width, view.getMeasuredWidth());
                     view.layout(l, textTop, l + view.getMeasuredWidth(), textTop + view.getTextHeight());
                 }
             }
