@@ -159,12 +159,19 @@ public class MediaActivity extends BaseFragment implements SharedMediaLayout.Sha
         return true;
     }
 
+    private boolean isSavedMessagesMedia() {
+        return type == TYPE_MEDIA && dialogId == getUserConfig().getClientUserId() && topicId == 0;
+    }
+
     private boolean isStoriesType() {
         return type == TYPE_STORIES || type == TYPE_ARCHIVED_CHANNEL_STORIES;
     }
 
     @Override
     public View createView(Context context) {
+        if (isSavedMessagesMedia()) {
+            useClassicSimpleActionBar(true);
+        }
         setHasOwnBackground(true);
         simpleActionBar.setBackButtonDrawable(new BackDrawable(false));
         simpleActionBar.setActionBarMenuOnItemClick(new ActionBar.ActionBarMenuOnItemClick() {
@@ -421,14 +428,16 @@ public class MediaActivity extends BaseFragment implements SharedMediaLayout.Sha
         // the tabs pill right under the glass header, the same overscan as the lists of other simple screens
         final int bottomTabsHeight = storiesTabsView != null ? dp(DialogsActivity.MAIN_TABS_HEIGHT_WITH_MARGINS) : 0;
         sharedMediaLayout.setPagesInsets(
-            SharedMediaLayout.getPagesTabsTop(mSystemInsets.top + ActionBar.getCurrentActionBarHeight()),
+            isSavedMessagesMedia() ? simpleActionBar.getClassicHeaderBottom()
+                : SharedMediaLayout.getPagesTabsTop(mSystemInsets.top + ActionBar.getCurrentActionBarHeight()),
             BaseFragmentSimpleGlass.getOverscan(mSystemInsets.top),
             BaseFragmentSimpleGlass.getOverscan(mSystemInsets.bottom + bottomTabsHeight),
             mSystemInsets.bottom + bottomTabsHeight
         );
         if (listTopOverlay != null) {
             // the tabs and the player above them are on the blur
-            final int height = mSystemInsets.top + ActionBar.getCurrentActionBarHeight() + dp(44) + sharedMediaLayout.getTopPanelShift();
+            final int height = (isSavedMessagesMedia() ? simpleActionBar.getClassicHeaderBottom() + dp(48)
+                : mSystemInsets.top + ActionBar.getCurrentActionBarHeight() + dp(44)) + sharedMediaLayout.getTopPanelShift();
             if (listTopOverlay.getLayoutParams().height != height) {
                 listTopOverlay.getLayoutParams().height = height;
                 listTopOverlay.requestLayout();

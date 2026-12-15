@@ -39,17 +39,23 @@ public class BotCommandsMenuContainer extends FrameLayout implements NestedScrol
 
     public RecyclerListView listView;
     Paint topBackground = new Paint(Paint.ANTI_ALIAS_FLAG);
-    private float containerY;
+    Paint backgroundPaint = new Paint();
+    Drawable shadowDrawable;
 
     boolean dismissed = true;
-
-    float scrollYOffset;
 
     public BotCommandsMenuContainer(Context context) {
         super(context);
 
         nestedScrollingParentHelper = new NestedScrollingParentHelper(this);
+        shadowDrawable = context.getResources().getDrawable(R.drawable.sheet_shadow_round).mutate();
         listView = new RecyclerListView(context) {
+            @Override
+            protected void onLayout(boolean changed, int left, int top, int right, int bottom) {
+                super.onLayout(changed, left, top, right, bottom);
+                checkBackgroundBounds();
+            }
+
             @Override
             protected void dispatchDraw(Canvas canvas) {
                 if (listView.getLayoutManager() == null || listView.getAdapter() == null || listView.getAdapter().getItemCount() == 0) {
@@ -57,13 +63,17 @@ public class BotCommandsMenuContainer extends FrameLayout implements NestedScrol
                     return;
                 }
 
-                float y = scrollYOffset;
-
-                y -= dp(8);
-                containerY = y - dp(16);
-                if (backgroundDrawable != null) {
-                    backgroundDrawable.draw(canvas);
+                float y = getScrollYOffset() - dp(8);
+                if (y > 0) {
+                    shadowDrawable.setBounds(
+                        -dp(8),
+                        (int) y - dp(24),
+                        getMeasuredWidth() + dp(8),
+                        (int) y
+                    );
+                    shadowDrawable.draw(canvas);
                 }
+                canvas.drawRect(0, y, getMeasuredWidth(), getMeasuredHeight() + dp(16), backgroundPaint);
                 AndroidUtilities.rectTmp.set(
                     getMeasuredWidth() / 2f - dp(12),
                     y - dp(4),
@@ -76,21 +86,10 @@ public class BotCommandsMenuContainer extends FrameLayout implements NestedScrol
         };
         listView.setOverScrollMode(OVER_SCROLL_NEVER);
         listView.setClipToPadding(false);
-        listView.setClipToOutline(true);
         listView.addOnScrollListener(new RecyclerView.OnScrollListener() {
             @Override
             public void onScrolled(@NonNull RecyclerView recyclerView, int dx, int dy) {
                 super.onScrolled(recyclerView, dx, dy);
-
-                View firstView = listView.getLayoutManager().findViewByPosition(0);
-                float y = 0;
-                if (firstView != null) {
-                    y = firstView.getY();
-                }
-                if (y < 0) {
-                    y = 0;
-                }
-                scrollYOffset = y;
 
                 checkBackgroundBounds();
             }
@@ -100,9 +99,17 @@ public class BotCommandsMenuContainer extends FrameLayout implements NestedScrol
         setClipChildren(false);
     }
 
+    // [classic] #153: Re-read the first row after the keyboard resizes the list.
+    private float getScrollYOffset() {
+        RecyclerView.LayoutManager layoutManager = listView.getLayoutManager();
+        View firstView = layoutManager == null ? null : layoutManager.findViewByPosition(0);
+        return firstView == null ? 0f : Math.max(0f, firstView.getY());
+    }
+
     public float clipBottom() {
         if (dismissed) return 0;
-        return Math.max(0, getMeasuredHeight() - (containerY + listView.getTranslationY()));
+        float top = getScrollYOffset() - dp(24) + listView.getTranslationY();
+        return Math.max(0, getMeasuredHeight() - top);
     }
 
     @Override
@@ -247,7 +254,7 @@ public class BotCommandsMenuContainer extends FrameLayout implements NestedScrol
         if (!dismissed) {
             dismissed = true;
             cancelCurrentAnimation();
-            currentAnimation = ObjectAnimator.ofFloat(listView, TRANSLATION_Y, listView.getTranslationY(), getMeasuredHeight() - scrollYOffset + dp(40));
+            currentAnimation = ObjectAnimator.ofFloat(listView, TRANSLATION_Y, listView.getTranslationY(), getMeasuredHeight() - getScrollYOffset() + dp(40));
             currentAnimation.addListener(new AnimatorListenerAdapter() {
                 @Override
                 public void onAnimationEnd(Animator animation) {
@@ -268,7 +275,7 @@ public class BotCommandsMenuContainer extends FrameLayout implements NestedScrol
 
     @Override
     public boolean dispatchTouchEvent(MotionEvent ev) {
-        if (ev.getAction() == MotionEvent.ACTION_DOWN && ev.getY() < scrollYOffset - dp(24)) {
+        if (ev.getAction() == MotionEvent.ACTION_DOWN && ev.getY() < getScrollYOffset() - dp(24)) {
             return false;
         }
         return super.dispatchTouchEvent(ev);
@@ -276,6 +283,8 @@ public class BotCommandsMenuContainer extends FrameLayout implements NestedScrol
 
     public void updateColors() {
         topBackground.setColor(Theme.getColor(Theme.key_sheet_scrollUp));
+        backgroundPaint.setColor(Theme.getColor(Theme.key_windowBackgroundWhite));
+        shadowDrawable.setColorFilter(new PorterDuffColorFilter(Theme.getColor(Theme.key_windowBackgroundWhite), PorterDuff.Mode.MULTIPLY));
         if (backgroundDrawable != null) {
             backgroundDrawable.updateColors();
         }
@@ -298,7 +307,7 @@ public class BotCommandsMenuContainer extends FrameLayout implements NestedScrol
         if (backgroundDrawable != null) {
             backgroundDrawable.setBounds(
                 0,
-                (int) scrollYOffset - dp(20 + 5),
+                (int) getScrollYOffset() - dp(20 + 5),
                 getMeasuredWidth(),
                 getMeasuredHeight() + dp(5)
             );

@@ -101,6 +101,7 @@ public class SpeechSettingsActivity extends UniversalFragment {
 
     @Override
     public View createView(Context context) {
+        useClassicSimpleActionBar(true);
         setHasOwnBackground(true);
         autoRow = new Row(context, null, org.telegram.messenger.LocaleController.getString(org.telegram.messenger.R.string.SpeechToTextAutoDetect), false, true);
         // custom rows aren't clickable in UniversalAdapter: the rows take their own taps

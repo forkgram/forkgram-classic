@@ -1151,25 +1151,6 @@ public class CacheControlActivity extends BaseFragment implements NotificationCe
         });
     }
 
-    private boolean changeStatusBar;
-
-    @Override
-    public void onTransitionAnimationProgress(boolean isOpen, float progress) {
-        if (progress > .5f && !changeStatusBar) {
-            changeStatusBar = true;
-            NotificationCenter.getGlobalInstance().postNotificationName(NotificationCenter.needCheckSystemBarColors);
-        }
-        super.onTransitionAnimationProgress(isOpen, progress);
-    }
-
-    @Override
-    public boolean isLightStatusBar() {
-        if (!changeStatusBar) {
-            return super.isLightStatusBar();
-        }
-        return AndroidUtilities.computePerceivedBrightness(Theme.getColor(Theme.key_windowBackgroundGray)) > 0.721f;
-    }
-
     private long size(int type) {
         switch (type) {
             case 0: return photoSize;
@@ -1205,6 +1186,7 @@ public class CacheControlActivity extends BaseFragment implements NotificationCe
 
     @Override
     public View createView(Context context) {
+        useClassicSimpleActionBar(true);
         simpleActionBar.setBackground(null);
         simpleActionBar.setTitlesAlpha(0f);
         simpleActionBar.setBackButtonDrawable(new BackDrawable(false));
@@ -1286,7 +1268,10 @@ public class CacheControlActivity extends BaseFragment implements NotificationCe
             }
 
         };
-        listView.setSections();
+        // [classic] #5: flat full-width rows — zero the modern card inset+radius (see ThemeActivity).
+        listView.setSections(0, 0, false);
+        listView.setVerticalScrollBarEnabled(false);
+        listView.setPadding(0, AndroidUtilities.statusBarHeight + ActionBar.getCurrentActionBarHeight() / 2, 0, 0);
         listView.setClipToPadding(false);
         listView.setVerticalScrollBarEnabled(false);
         listView.setLayoutManager(layoutManager = scrollCoordinator.createCommonLayoutManager(context));
