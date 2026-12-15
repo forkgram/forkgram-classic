@@ -422,6 +422,7 @@ public class FilterCreateActivity extends BaseFragment {
 
     @Override
     public View createView(Context context) {
+        useClassicSimpleActionBar(true);
         setHasOwnBackground(true);
         simpleActionBar.setBackButtonImage(R.drawable.ic_ab_back);
         if (creatingNew) {
@@ -566,7 +567,8 @@ public class FilterCreateActivity extends BaseFragment {
                 return false;
             }
         };
-        listView.setSections();
+        // [classic] #5: flat full-width rows — zero the modern card inset+radius (see ThemeActivity).
+        listView.setSections(0, 0, false);
         listView.setLayoutManager(new LinearLayoutManager(context, LinearLayoutManager.VERTICAL, false));
         listView.setVerticalScrollBarEnabled(false);
         listView.setSectionsDrawBackground(true);

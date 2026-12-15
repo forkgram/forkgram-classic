@@ -345,6 +345,18 @@ public class NewsActivity extends BaseFragment implements MainTabsActivity.TabFr
         }
     }
 
+    private final Runnable returnToChats;
+
+    public NewsActivity(Runnable returnToChats) {
+        this.returnToChats = returnToChats;
+    }
+
+    private void updateBackButton() {
+        final boolean classicBack = getUserConfig().getMainTabsHiddenFork();
+        simpleActionBar.setBackButtonImage(classicBack ? R.drawable.ic_ab_back : NewsAds.CONSTRUCTOR ? R.drawable.msg_palette : 0);
+        simpleActionBar.setBackButtonContentDescription(classicBack ? getString(R.string.Back) : NewsAds.CONSTRUCTOR ? "Ad designs" : null);
+    }
+
     @Override
     public View createView(Context context) {
         // A rebuild (clearViews) brings a new action bar with the search closed: so is the state.
@@ -354,8 +366,15 @@ public class NewsActivity extends BaseFragment implements MainTabsActivity.TabFr
         simpleActionBar.setActionBarMenuOnItemClick(new ActionBar.ActionBarMenuOnItemClick() {
             @Override public void onItemClick(int id) {
                 if (id == MODE_TOGGLE) setExpandedMode(!expandedMode);
-                else if (id == -1 && NewsAds.CONSTRUCTOR) showAdsMenu(); // [NEWS-ADS] the trial ads' constructor in the left corner
-                else if (id == -1) openNewsSettings(); // [NEWS-SETTINGS] the gear
+                else if (id == -1) {
+                    if (getUserConfig().getMainTabsHiddenFork()) {
+                        if (onBackPressed(true)) returnToChats.run();
+                    } else if (NewsAds.CONSTRUCTOR) {
+                        showAdsMenu();
+                    } else {
+                        openNewsSettings();
+                    }
+                }
             }
         });
         SimpleActionBarMenu menu = simpleActionBar.createMenu();
@@ -363,15 +382,7 @@ public class NewsActivity extends BaseFragment implements MainTabsActivity.TabFr
         // One button in the corner island: it shows the mode a tap switches to.
         modeToggle = menu.addItem(MODE_TOGGLE, expandedMode ? R.drawable.news_compact : R.drawable.news_expanded);
         updateModeToggle(false);
-        // [NEWS-ADS] The left corner island switches the trial ad designs.
-        if (NewsAds.CONSTRUCTOR) {
-            simpleActionBar.setBackButtonImage(R.drawable.msg_palette);
-            simpleActionBar.setBackButtonContentDescription("Ad designs");
-        } else {
-            // [NEWS-SETTINGS] the left corner island opens News Settings
-            simpleActionBar.setBackButtonImage(R.drawable.news_customize);
-            simpleActionBar.setBackButtonContentDescription(getString(R.string.NewsSettings));
-        }
+        updateBackButton();
         FrameLayout root = new FrameLayout(context) {
             @Override protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
                 updateListPaddings();
@@ -1213,6 +1224,7 @@ public class NewsActivity extends BaseFragment implements MainTabsActivity.TabFr
 
     @Override public void onResume() {
         super.onResume();
+        if (simpleActionBar != null) updateBackButton();
         if (parentLayout == null || !parentLayout.isInPreviewMode()) hidePreviewBlur();
         checkFontSize();
         if (wasSelected && pager != null) {

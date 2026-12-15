@@ -98,6 +98,7 @@ public class DataUsage2Activity extends BaseFragment {
 
     @Override
     public View createView(Context context) {
+        useClassicSimpleActionBar(true);
         simpleActionBar.setBackButtonImage(R.drawable.ic_ab_back);
         simpleActionBar.setTitle(LocaleController.getString(R.string.NetworkUsage));
         simpleActionBar.setActionBarMenuOnItemClick(new ActionBar.ActionBarMenuOnItemClick() {
@@ -127,9 +128,9 @@ public class DataUsage2Activity extends BaseFragment {
         listTopOverlay = new View(context);
         frameLayout.addView(listTopOverlay, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 0, Gravity.TOP));
         ViewGroup.LayoutParams layoutParams = listTopOverlay.getLayoutParams();
-        layoutParams.height = insetTop + ActionBar.getCurrentActionBarHeight() + dp(44);
+        layoutParams.height = simpleActionBar.getClassicHeaderBottom() + dp(56);
 
-        tabsContainer.setTranslationY(BaseFragmentSimpleGlass.getPillGlassTop(insetTop) - dp(9.66f));
+        tabsContainer.setTranslationY(simpleActionBar.getClassicHeaderBottom());
         tabsContainer.addView(tabsView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 36 + 6 + 6));
         tabsContainer.setPadding(dp(4), dp(4), dp(4), dp(4));
         tabsContainer.setBackground(getBaseSimpleGlass().factory
@@ -274,7 +275,8 @@ public class DataUsage2Activity extends BaseFragment {
             setCaptureSectionsDecoratorAllowed(true);
             setLayoutManager(layoutManager = new LinearLayoutManager(context));
             setAdapter(adapter = new Adapter());
-            setSections();
+            // [classic] #5: flat full-width rows — zero the modern card inset+radius (see ThemeActivity).
+            setSections(0, 0, false);
             setOnItemClickListener((view, position) -> {
                 if (view instanceof Cell && position >= 0 && position < itemInners.size()) {
                     ItemInner item = itemInners.get(position);
@@ -378,7 +380,8 @@ public class DataUsage2Activity extends BaseFragment {
         private CacheChart chart;
 
         public void checkInsets() {
-            BaseFragmentSimpleGlass.setListViewParams(this, insetTop, insetBottom, ActionBar.getCurrentActionBarHeight() + dp(42), 0);
+            BaseFragmentSimpleGlass.setListViewParams(this, insetTop, insetBottom,
+                    simpleActionBar.getClassicHeaderBottom() - insetTop + dp(56), 0);
         }
 
         private String formatPercent(int percent) {
@@ -1167,25 +1170,6 @@ public class DataUsage2Activity extends BaseFragment {
         }
     }
 
-    private boolean changeStatusBar;
-
-    @Override
-    public void onTransitionAnimationProgress(boolean isOpen, float progress) {
-        if (progress > .5f && !changeStatusBar) {
-            changeStatusBar = true;
-            NotificationCenter.getGlobalInstance().postNotificationName(NotificationCenter.needCheckSystemBarColors);
-        }
-        super.onTransitionAnimationProgress(isOpen, progress);
-    }
-
-    @Override
-    public boolean isLightStatusBar() {
-        if (!changeStatusBar) {
-            return super.isLightStatusBar();
-        }
-        return AndroidUtilities.computePerceivedBrightness(Theme.getColor(Theme.key_actionBarActionModeDefault)) > 0.721f;
-    }
-
     @Override
     public boolean isSwipeBackEnabled(MotionEvent event) {
         if (event != null && event.getY() <= ActionBar.getCurrentActionBarHeight() + AndroidUtilities.dp(48)) {
@@ -1207,9 +1191,9 @@ public class DataUsage2Activity extends BaseFragment {
         this.insetTop = top;
         this.insetBottom = bottom;
 
-        tabsContainer.setTranslationY(BaseFragmentSimpleGlass.getPillGlassTop(insetTop) - dp(9.66f));
+        tabsContainer.setTranslationY(simpleActionBar.getClassicHeaderBottom());
         ViewGroup.LayoutParams layoutParams = listTopOverlay.getLayoutParams();
-        layoutParams.height = insetTop + ActionBar.getCurrentActionBarHeight() + dp(44);
+        layoutParams.height = simpleActionBar.getClassicHeaderBottom() + dp(56);
 
         for (ListView listView : listViews) {
             listView.checkInsets();

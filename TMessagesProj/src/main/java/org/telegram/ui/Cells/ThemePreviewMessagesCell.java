@@ -89,6 +89,8 @@ public class ThemePreviewMessagesCell extends LinearLayout {
     @SuppressLint("ClickableViewAccessibility")
     public ThemePreviewMessagesCell(Context context, INavigationLayout layout, int type, long dialogId, Theme.ResourcesProvider resourcesProvider) {
         super(context);
+        // [classic] #136: the preview can draw before any chat initializes its bubble resources.
+        Theme.createChatResources(context, false);
         this.type = type;
         int currentAccount = UserConfig.selectedAccount;
         parentLayout = layout;

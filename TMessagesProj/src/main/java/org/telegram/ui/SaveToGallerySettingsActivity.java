@@ -136,9 +136,11 @@ public class SaveToGallerySettingsActivity extends BaseFragment {
 
     @Override
     public View createView(Context context) {
+        useClassicSimpleActionBar(true);
         setHasOwnBackground(true);
         FrameLayout frameLayout = new FrameLayout(context);
         fragmentView = frameLayout;
+        ThemeBind.backgroundColor(frameLayout, Theme.key_windowBackgroundGray, getResourceProvider());
 
         simpleActionBar.setBackButtonDrawable(new BackDrawable(false));
         simpleActionBar.setActionBarMenuOnItemClick(new ActionBar.ActionBarMenuOnItemClick() {
@@ -166,10 +168,11 @@ public class SaveToGallerySettingsActivity extends BaseFragment {
             }
         }
 
+        simpleActionBar.getTitleTextView().setGravity(
+                (LocaleController.isRTL ? Gravity.RIGHT : Gravity.LEFT) | Gravity.CENTER_VERTICAL);
         recyclerListView = new RecyclerListView(context);
-        recyclerListView.setSections();
-        recyclerListView.setSectionsDrawBackground(true);
-
+        // [classic] #5: flat full-width rows — zero the modern card inset+radius (see ThemeActivity).
+        recyclerListView.setSections(0, 0, false);
         DefaultItemAnimator defaultItemAnimator = new DefaultItemAnimator();
         defaultItemAnimator.setDurations(400);
         defaultItemAnimator.setInterpolator(CubicBezierInterpolator.EASE_OUT_QUINT);
