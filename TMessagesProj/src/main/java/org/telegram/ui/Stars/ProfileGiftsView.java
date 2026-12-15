@@ -1,7 +1,6 @@
 package org.telegram.ui.Stars;
 
 import static org.telegram.messenger.AndroidUtilities.dp;
-import static org.telegram.messenger.AndroidUtilities.dpf2;
 import static org.telegram.messenger.AndroidUtilities.lerp;
 import static org.telegram.ui.Stars.StarsController.findAttribute;
 
@@ -505,30 +504,33 @@ public class ProfileGiftsView extends View implements NotificationCenter.Notific
             }
             return;
         }
-        if (gifts.isEmpty() || expandProgress >= 1.0f || collapseProgress <= 0f) return;
+        if (gifts.isEmpty() || expandProgress >= 1.0f || collapseProgress <= 0f) {
+            for (Gift gift : gifts) {
+                gift.bounds.setEmpty();
+            }
+            return;
+        }
 
         final float realX = avatarContainer.getX();
         final float realY = avatarContainer.getY();
         final float realW = (avatarContainer.getWidth()) * avatarContainer.getScaleX();
         final float realH = (avatarContainer.getHeight()) * avatarContainer.getScaleY();
 
-        final float sz = dpf2(96);
-        final float ax = Math.min(realX, (getWidth() - sz) / 2f);
-        final float ay = Math.max(realY, (maxExpandY - sz) / 2f);
-        final float aw = Math.max(realW, sz);
-        final float ah = Math.max(realH, sz);
-
+        // [classic] #130: the first pinned NFT is the avatar ornament. The remaining
+        // gifts follow the old, ordered header layout, not a random orbit position.
+        final float acx = realX + realW / 2.0f;
+        final float acy = realY + realH / 2.0f;
+        final float anchorX = Math.min(acx, dp(48));
+        final float radius = Math.min(realW, realH) / 2.0f + dp(6);
+        // Leave the right-hand action bar buttons clear, even on narrow displays.
+        final float spacing = Utilities.clamp01((getWidth() - dp(144) - anchorX) / dp(186));
 
         canvas.save();
         canvas.clipRect(0, 0, getWidth(), expandY);
 
-        final float acx = ax + aw / 2.0f;
-        final float acy = ay + ah / 2.0f;
-
         final float realCX = realX + realW / 2.0f;
         final float realCY = realY + realH / 2.0f;
 
-        float expandScale = expandY / maxExpandY;
         float closedAlpha = Utilities.clamp01((expandY - (AndroidUtilities.statusBarHeight + ActionBar.getCurrentActionBarHeight())) / dp(50));
 
         for (int i = 0; i < gifts.size(); ++i) {
@@ -537,40 +539,56 @@ public class ProfileGiftsView extends View implements NotificationCenter.Notific
             float scale = lerp(0.5f, 1.0f, enter);
             final float alpha = enter * (1.0f - expandProgress) * (1.0f - actionBarProgress) * (closedAlpha);
 
-            float gx, gy;
+            float gx, gy, rotation;
             float delayValue;
-
-            switch (gift.position) {
-                case 0: // left
-                    gx = acx / 2f - (dp(20) * expandScale);
-                    gy = acy - dp(13);
+            switch (i) {
+                case 0: // first gift on the upper-right of the avatar
+                    gx = acx + radius * 0.42261826f;
+                    gy = acy - radius * 0.9063078f;
+                    rotation = 25f;
+                    delayValue = 0f;
+                    break;
+                case 1:
+                    gx = anchorX + dp(62) * spacing;
+                    gy = acy - dp(52);
+                    rotation = -4f;
+                    delayValue = 0f;
+                    break;
+                case 2:
+                    gx = anchorX + dp(105) * spacing;
+                    gy = acy - dp(72);
+                    rotation = 8f;
+                    delayValue = .9f;
+                    break;
+                case 3:
+                    gx = anchorX + dp(136) * spacing;
+                    gy = acy - dp(46);
+                    rotation = 3f;
                     delayValue = 1.6f;
                     break;
-                case 1: // top left
-                    gx = acx * 2f / 3f - (dp(6) * expandScale);
-                    gy = ay - dp(4);
-                    delayValue = 0;
+                case 4:
+                    gx = anchorX + dp(22) * spacing;
+                    gy = acy - dp(82);
+                    rotation = -3f;
+                    delayValue = .9f;
                     break;
-                case 2: // bottom left
-                    gx = acx * 2f / 3f - (dp(12) * expandScale);
-                    gy = ay + ah - dp(16);
-                    delayValue = 0.9f;
-                    break;
-                case 3: // right
-                    gx = acx * 1.5f + (dp(20) * expandScale);
-                    gy = acy - dp(13);
+                case 5:
+                    gx = anchorX + dp(186) * spacing;
+                    gy = acy - dp(44);
+                    rotation = 2f;
                     delayValue = 1.6f;
                     break;
-                case 4: // top right
-                    gx = acx * 4f / 3f + (dp(12) * expandScale);
-                    gy = ay - dp(4);
-                    delayValue = 0.9f;
+                default:
+                    // The normal pin limit is six; keep extra server-provided
+                    // positions in the header footer rather than over the ornament.
+                    gx = anchorX + dp(36 + 52 * ((i - 6) % 3)) * spacing;
+                    gy = expandY - dp(18 + 28 * ((i - 6) / 3));
+                    rotation = 0f;
+                    delayValue = 1.6f;
                     break;
-                default: // bottom right
-                    gx = acx * 4f / 3f + (dp(12) * expandScale);
-                    gy = ay + ah - dp(16);
-                    delayValue = 0;
-                    break;
+            }
+            if (i > 0) {
+                scale *= Math.max(.65f, Math.min(1f, spacing / .72f));
             }
 
             final float collapseProgressWithEnter;
@@ -593,7 +611,8 @@ public class ProfileGiftsView extends View implements NotificationCenter.Notific
                 scale = AndroidUtilities.lerp(scale / 2f, scale, collapse);
             }
 
-            gift.draw(canvas, gx, gy, scale, 0, alpha, 1f);
+            gift.bounds.setEmpty();
+            gift.draw(canvas, gx, gy, scale, rotation, alpha, 1f);
         }
 
         canvas.restore();
@@ -619,7 +638,7 @@ public class ProfileGiftsView extends View implements NotificationCenter.Notific
         final float realW = avatarContainer.getWidth() * avatarContainer.getScaleX();
         final float realH = avatarContainer.getHeight() * avatarContainer.getScaleY();
 
-        final float sz = dpf2(96);
+        final float sz = AndroidUtilities.dpf2(96);
         final float ax = Math.min(realX, (getWidth() - sz) / 2f);
         final float ay = Math.max(realY, (maxExpandY - sz) / 2f);
         final float aw = Math.max(realW, sz);
@@ -719,9 +738,17 @@ public class ProfileGiftsView extends View implements NotificationCenter.Notific
             }
             return null;
         }
-        for (int i = 0; i < gifts.size(); ++i) {
-            if (gifts.get(i).bounds.contains(x, y))
-                return gifts.get(i);
+        if (!active || expandProgress >= 1f || collapseProgress <= 0f || actionBarProgress >= 1f || y > expandY) {
+            return null;
+        }
+        for (int i = gifts.size() - 1; i >= 0; --i) {
+            final Gift gift = gifts.get(i);
+            // The glow is wider than the visible icon; don't intercept avatar/name touches
+            // outside the ornament now that it is above the avatar.
+            if (!gift.bounds.isEmpty() && Math.abs(x - gift.bounds.centerX()) <= dp(15)
+                    && Math.abs(y - gift.bounds.centerY()) <= dp(15)) {
+                return gift;
+            }
         }
         return null;
     }

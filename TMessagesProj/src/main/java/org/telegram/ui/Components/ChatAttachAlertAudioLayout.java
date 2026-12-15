@@ -15,7 +15,6 @@ import static org.telegram.messenger.LocaleController.getString;
 import android.annotation.SuppressLint;
 import android.content.Context;
 import android.database.Cursor;
-import android.graphics.Bitmap;
 import android.provider.MediaStore;
 import android.text.Editable;
 import android.text.TextUtils;
@@ -23,6 +22,7 @@ import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.View;
 import android.widget.FrameLayout;
+import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
@@ -38,7 +38,6 @@ import org.telegram.messenger.NotificationCenter;
 import org.telegram.messenger.R;
 import org.telegram.messenger.UserConfig;
 import org.telegram.messenger.Utilities;
-import org.telegram.messenger.audioinfo.AudioInfo;
 import org.telegram.messenger.utils.TextWatcherImpl;
 import org.telegram.tgnet.ConnectionsManager;
 import org.telegram.tgnet.TLRPC;
@@ -67,9 +66,11 @@ public class ChatAttachAlertAudioLayout extends ChatAttachAlert.AttachAlertLayou
     private final BoolAnimator animatorFadeVisible = new BoolAnimator(ANIMATOR_ID_FADE_VISIBLE, this, CubicBezierInterpolator.EASE_OUT_QUINT, 380);
 
     private final FrameLayout frameLayout;
-    private final ChatAttachAlert.AttachSearchField searchField;
+    private final FragmentSearchField searchField;
+    private final View searchShadow;
+    private final View searchBackdrop;
     private UniversalRecyclerView listView;
-    private final ChatAttachAlert.LayoutTopFadeView fadeView;
+    private final View fadeView;
 
     private DialogsActivityTopPanelLayout topPanelLayout;
 
@@ -92,6 +93,7 @@ public class ChatAttachAlertAudioLayout extends ChatAttachAlert.AttachAlertLayou
     private AudioSelectDelegate delegate;
 
     private MessageObject playingAudio;
+    private float currentPanTranslationProgress;
 
     public interface AudioSelectDelegate {
         void didSelectAudio(ArrayList<MessageObject> audios, CharSequence caption, boolean notify, int scheduleDate, int scheduleRepeatPeriod, long effectId, boolean invertMedia, long payStars);
@@ -106,19 +108,19 @@ public class ChatAttachAlertAudioLayout extends ChatAttachAlert.AttachAlertLayou
         NotificationCenter.getInstance(parentAlert.currentAccount).addWeakObserver(this, NotificationCenter.musicListLoaded);
         loadAudio();
 
+        fadeView = new ChatAttachAlert.SearchFadeView(context, Theme.key_windowBackgroundWhite, resourcesProvider);
+        fadeView.setVisibility(INVISIBLE);
+
         frameLayout = new FrameLayout(context);
         searchField = new ChatAttachAlert.AttachSearchField(context, parentAlert, resourcesProvider);
-        // under the search field and the player's panel when it is shown
-        fadeView = new ChatAttachAlert.LayoutTopFadeView(context, parentAlert, () -> {
-            final float search = searchField.getBottom();
-            if (topPanelLayout == null) {
-                return search;
-            }
-            // the panel's glass, as DialogsActivityTopPanelLayout places it
-            final float panelBottom = topPanelLayout.getTop() + topPanelLayout.getPaddingTop() + topPanelLayout.getPaddingBottom() + topPanelLayout.getMetadata().getTotalHeight() - dp(14);
-            return Math.max(search, AndroidUtilities.lerp(search, panelBottom, topPanelLayout.getMetadata().getTotalVisibility()));
-        });
-        searchField.setPadding(dp(4), dp(4), dp(4), dp(4));
+        // [classic] 12.x floats this field as a translucent pill (5% black) over the list and takes its
+        // backdrop from setupBlurredSearchField() -- a call that never reaches this tree, because
+        // ChatAttachAlert is pinned at 12.1.1. Nothing painted the field, so the audio rows showed
+        // straight through it. 11.9.5.0 used a flush, opaque bar that still had the magnifier
+        // (ChatAttachAlertAudioLayout:105/142/230), so restore that shape -- and keep it dp(56) tall,
+        // which is what the padding/offset maths below already budgets for.
+        searchField.setClassicFlat(true);
+        searchField.setBackgroundColor(getThemedColor(Theme.key_dialogBackground));
         searchField.editText.addTextChangedListener(new TextWatcherImpl() {
             @Override
             public void afterTextChanged(Editable s) {
@@ -150,16 +152,45 @@ public class ChatAttachAlertAudioLayout extends ChatAttachAlert.AttachAlertLayou
             }
         });
         searchField.editText.setHint(LocaleController.getString(R.string.SearchMusic));
+
+        // [classic] #119: auto-refresh is off by default (see onShow); this is the switch for it.
+        autoRefresh = MessagesController.getGlobalMainSettings().getBoolean(PREF_AUTO_REFRESH, false);
+        final ImageView menuIcon = new ImageView(context);
+        menuIcon.setScaleType(ImageView.ScaleType.CENTER);
+        menuIcon.setImageResource(R.drawable.ic_ab_other);
+        menuIcon.setColorFilter(Theme.multAlpha(getThemedColor(Theme.key_dialogTextBlack), 0.6f));
+        menuIcon.setBackground(Theme.createSelectorDrawable(getThemedColor(Theme.key_listSelector), 1, dp(16)));
+        menuIcon.setLayoutParams(LayoutHelper.createLinear(32, 32, Gravity.CENTER_VERTICAL));
+        menuIcon.setOnClickListener(this::showPickerMenu);
+        searchField.addAdditionalIcon(menuIcon);
         frameLayout.addView(fadeView, LayoutHelper.createFrameMatchParent());
-        MarginLayoutParams lp = LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 48, Gravity.TOP | Gravity.LEFT, 7, 8, 7, 4);
-        lp.topMargin += parentAlert.getSafeInsetTop();
+
+        // [classic] the bar clears the status bar through its top margin, and the offset maths in
+        // getCurrentItemTop() budgets statusBarHeight above it -- which left that band transparent, so
+        // at full expansion the list scrolled through it and rows came out sliced by the bar. The
+        // classic sheet never reached under the status bar at all (cf. #55), so there was nothing to
+        // show there; fill the band with the bar's own opaque background.
+        searchBackdrop = new View(context);
+        searchBackdrop.setBackgroundColor(getThemedColor(Theme.key_dialogBackground));
+        frameLayout.addView(searchBackdrop, new FrameLayout.LayoutParams(LayoutHelper.MATCH_PARENT, AndroidUtilities.statusBarHeight + dp(56), Gravity.TOP | Gravity.LEFT));
+
+        MarginLayoutParams lp = LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 56, Gravity.TOP | Gravity.LEFT);
+        lp.topMargin += AndroidUtilities.statusBarHeight;
         frameLayout.addView(searchField, lp);
+
+        // [classic] 11.9.5.0's hairline under the bar (ChatAttachAlertAudioLayout:224-228): without it
+        // a white bar merges into a white list as soon as rows slide beneath it.
+        searchShadow = new View(context);
+        searchShadow.setBackgroundColor(getThemedColor(Theme.key_dialogShadowLine));
+        searchShadow.setVisibility(INVISIBLE);
+        final FrameLayout.LayoutParams shadowLp = new FrameLayout.LayoutParams(LayoutHelper.MATCH_PARENT, AndroidUtilities.getShadowHeight(), Gravity.TOP | Gravity.LEFT);
+        shadowLp.topMargin = AndroidUtilities.statusBarHeight + dp(56);
+        frameLayout.addView(searchShadow, shadowLp);
 
         topPanelLayout = new DialogsActivityTopPanelLayout(context);
         topPanelLayout.setPadding(dp(11), dp(21), dp(11), dp(21));
         topPanelLayout.setOnAnimatedHeightChangedListener(() -> {
             checkUi_listViewPadding();
-            fadeView.invalidate();
 
             parentAlert.updateLayout(ChatAttachAlertAudioLayout.this, true, 0);
         });
@@ -178,13 +209,13 @@ public class ChatAttachAlertAudioLayout extends ChatAttachAlert.AttachAlertLayou
             topPanelLayout.setCallFragmentContextView(fragmentContextView);
         }
         lp = LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.TOP | Gravity.LEFT, 0, 8, 0, 4);
-        lp.topMargin += parentAlert.getSafeInsetTop() + dp(48 - 21);
+        lp.topMargin += AndroidUtilities.statusBarHeight + dp(48 - 21);
         frameLayout.addView(topPanelLayout, lp);
 
         listView = new UniversalRecyclerView(context, alert.currentAccount, 0, this::fillItems, this::onItemClick, this::onItemLongClick, resourcesProvider) {
             @Override
             protected boolean allowSelectChildAtPosition(float x, float y) {
-                return y >= parentAlert.getSheetMetrics().itemTop[0] + AndroidUtilities.dp(30) + (!parentAlert.inBubbleMode ? parentAlert.getSafeInsetTop() : 0);
+                return y >= parentAlert.scrollOffsetY[0] + AndroidUtilities.dp(30) + (!parentAlert.inBubbleMode ? AndroidUtilities.statusBarHeight : 0);
             }
             @Override
             protected void onLayout(boolean changed, int l, int t, int r, int b) {
@@ -197,8 +228,8 @@ public class ChatAttachAlertAudioLayout extends ChatAttachAlert.AttachAlertLayou
             }
         };
         listView.adapter.setApplyBackground(false);
-        listView.setSections();
         setBlur3Capture(listView);
+        iBlur3CaptureView = listView;
         occupyStatusBar = true;
         occupyNavigationBar = true;
         listView.setClipToPadding(false);
@@ -210,6 +241,7 @@ public class ChatAttachAlertAudioLayout extends ChatAttachAlert.AttachAlertLayou
             @Override
             public void onScrolled(RecyclerView recyclerView, int dx, int dy) {
                 parentAlert.updateLayout(ChatAttachAlertAudioLayout.this, true, dy);
+                checkUi_searchShadow(); // [classic]
 //                if (listView.scrollingByUser) {
 //                    AndroidUtilities.hideKeyboard(searchField.editText);
 //                }
@@ -225,27 +257,20 @@ public class ChatAttachAlertAudioLayout extends ChatAttachAlert.AttachAlertLayou
         savedMusicList = new MessagesController.SavedMusicList(parentAlert.currentAccount, UserConfig.getInstance(parentAlert.currentAccount).getClientUserId());
     }
 
-    /** The player panel changes height while another tab is shown: the sheet's scrolling is that tab's. */
-    private void setAllowNestedScrollIfShown(boolean allow) {
-        if (parentAlert.getCurrentAttachLayout() == this || parentAlert.getNextAttachLayout() == this) {
-            parentAlert.setAllowNestedScroll(allow);
-        }
-    }
-
     private void checkUi_listViewPadding() {
         int padding;
         if (parentAlert.sizeNotifierFrameLayout.measureKeyboardHeight() > AndroidUtilities.dp(20)) {
             padding = AndroidUtilities.dp(8);
-            setAllowNestedScrollIfShown(false);
+            parentAlert.setAllowNestedScroll(false);
         } else {
-            if (parentAlert.isLandscapeSheet()) {
+            if (!AndroidUtilities.isTablet() && AndroidUtilities.displaySize.x > AndroidUtilities.displaySize.y) {
                 padding = (int) (preMeasuredAvailableHeight / 3.5f);
             } else {
                 padding = (preMeasuredAvailableHeight / 5 * 2);
             }
-            setAllowNestedScrollIfShown(true);
+            parentAlert.setAllowNestedScroll(true);
         }
-        padding += parentAlert.getSafeInsetTop();
+        padding += AndroidUtilities.statusBarHeight;
         padding += dp(56);
         padding += topPanelLayout.getAnimatedHeightWithPadding(0);
         listView.setPadding/*WithoutRequestLayout*/(0, padding, 0, listPaddingBottom);
@@ -478,6 +503,7 @@ public class ChatAttachAlertAudioLayout extends ChatAttachAlert.AttachAlertLayou
                 listView.layoutManager.scrollToPositionWithOffset(savedPosition, savedTop - listView.getPaddingTop());
 //            });
         }
+        checkUi_searchShadow(); // [classic]
     };
 
     private void onItemClick(UItem item, View view, int position, float x, float y) {
@@ -588,7 +614,7 @@ public class ChatAttachAlertAudioLayout extends ChatAttachAlert.AttachAlertLayou
         if (top == Integer.MAX_VALUE) {
             return Integer.MAX_VALUE;
         }
-        top = top - dp(56) - (int) topPanelLayout.getAnimatedHeightWithPadding(0) - parentAlert.getSafeInsetTop() - dp(8);
+        top = top - dp(56) - (int) topPanelLayout.getAnimatedHeightWithPadding(0) - AndroidUtilities.statusBarHeight - dp(8);
         int newOffset = top > 0 && hadFirstChild ? top : 0;
         if (top >= 0 && hadFirstChild) {
             newOffset = top;
@@ -633,11 +659,45 @@ public class ChatAttachAlertAudioLayout extends ChatAttachAlert.AttachAlertLayou
 
     @Override
     public void onShow(ChatAttachAlert.AttachAlertLayout previousLayout) {
-        searchChats();
-        savedMusicList.load();
+        // [classic] #119: 12.x goes to the network every single time the picker opens -- Shared Music
+        // through messages_searchGlobal, Profile Music through getSavedMusic -- and rebuilds the list
+        // when each answer lands, which knocks the user off whatever they were reading. 11.9.5.0's
+        // picker was purely local (zero requests), so classic stays local unless auto-refresh is
+        // switched on in the three-dot menu.
+        if (autoRefresh) {
+            searchChats();
+            savedMusicList.load();
+        }
 
         listView.layoutManager.scrollToPositionWithOffset(0, 0);
         listView.adapter.update(false);
+        checkUi_searchShadow();
+    }
+
+    private static final String PREF_AUTO_REFRESH = "musicPickerAutoRefresh";
+    private boolean autoRefresh;
+
+    private void showPickerMenu(View anchor) {
+        ItemOptions.makeOptions(parentAlert.getContainer(), resourcesProvider, anchor)
+            .addChecked(autoRefresh, LocaleController.getString(R.string.AudioAutoRefresh), () -> {
+                autoRefresh = !autoRefresh;
+                MessagesController.getGlobalMainSettings().edit().putBoolean(PREF_AUTO_REFRESH, autoRefresh).apply();
+                if (autoRefresh) {
+                    // Populate the sections straight away, so the switch does not need a reopen.
+                    searchChats();
+                    savedMusicList.load();
+                }
+            })
+            .setGravity(Gravity.RIGHT)
+            .show();
+    }
+
+    private void checkUi_searchShadow() {
+        if (searchShadow == null || listView == null) return;
+        final boolean visible = listView.canScrollVertically(-1);
+        if ((searchShadow.getVisibility() == VISIBLE) != visible) {
+            searchShadow.setVisibility(visible ? VISIBLE : INVISIBLE);
+        }
     }
 
     @Override
@@ -786,18 +846,7 @@ public class ChatAttachAlertAudioLayout extends ChatAttachAlert.AttachAlertLayou
 
                     audioEntry.messageObject = new MessageObject(parentAlert.currentAccount, message, false, true);
 
-                    final AudioInfo info = AudioInfo.getAudioInfo(file);
-                    if (info != null && info.getCover() != null) {
-                        final int size = dp(44);
-                        final Bitmap bitmap = info.getCover();
-                        if (bitmap.getWidth() > size || bitmap.getHeight() > size) {
-                            final float scale = Math.min((float) size / bitmap.getWidth(), (float) size / bitmap.getHeight());
-                            audioEntry.messageObject.audioCover = Bitmap.createScaledBitmap(bitmap, (int) (bitmap.getWidth() * scale), (int) (bitmap.getHeight() * scale), true);
-                        } else {
-                            audioEntry.messageObject.audioCover = bitmap;
-                        }
-                    }
-
+                    // [classic] #119: Match 11.9.5.0 and publish MediaStore rows directly; embedded-cover parsing blocked the picker for seconds.
                     newAudioEntries.add(audioEntry);
                     id--;
                 }
@@ -1023,14 +1072,16 @@ public class ChatAttachAlertAudioLayout extends ChatAttachAlert.AttachAlertLayou
     }
 
     @Override
-    public void onContainerTranslationUpdated() {
-        super.onContainerTranslationUpdated();
+    public void onContainerTranslationUpdated(float currentPanTranslationY) {
+        this.currentPanTranslationProgress = currentPanTranslationY;
+        super.onContainerTranslationUpdated(currentPanTranslationY);
     }
 
     @Override
     public void onFactorChanged(int id, float factor, float fraction, FactorAnimator callee) {
         if (id == ANIMATOR_ID_FADE_VISIBLE) {
-            fadeView.setFadeAlpha(factor);
+            fadeView.setAlpha(factor);
+            fadeView.setVisibility(factor > 0 ? VISIBLE : INVISIBLE);
         }
     }
 
@@ -1131,6 +1182,12 @@ public class ChatAttachAlertAudioLayout extends ChatAttachAlert.AttachAlertLayou
 
         themeDescriptions.add(new ThemeDescription(listView, ThemeDescription.FLAG_LISTGLOWCOLOR, null, null, null, null, Theme.key_dialogScrollGlow));
 
+        // [classic] the restored flat search bar and its hairline are plain view backgrounds, so they
+        // have to be re-resolved on a theme change like 11.9.5.0 did (ChatAttachAlertContactsLayout:1268).
+        themeDescriptions.add(new ThemeDescription(searchField, ThemeDescription.FLAG_BACKGROUND, null, null, null, null, Theme.key_dialogBackground));
+        themeDescriptions.add(new ThemeDescription(searchBackdrop, ThemeDescription.FLAG_BACKGROUND, null, null, null, null, Theme.key_dialogBackground));
+        themeDescriptions.add(new ThemeDescription(searchShadow, ThemeDescription.FLAG_BACKGROUND, null, null, null, null, Theme.key_dialogShadowLine));
+
         themeDescriptions.add(new ThemeDescription(listView, ThemeDescription.FLAG_SELECTOR, null, null, null, null, Theme.key_listSelector));
         themeDescriptions.add(new ThemeDescription(listView, 0, new Class[]{View.class}, Theme.dividerPaint, null, null, Theme.key_divider));
 
@@ -1140,19 +1197,5 @@ public class ChatAttachAlertAudioLayout extends ChatAttachAlert.AttachAlertLayou
         themeDescriptions.add(new ThemeDescription(listView, ThemeDescription.FLAG_TEXTCOLOR, new Class[]{SharedAudioCell.class}, Theme.chat_contextResult_descriptionTextPaint, null, null, Theme.key_windowBackgroundWhiteGrayText2));
 
         return themeDescriptions;
-    }
-
-    @Override
-    public boolean onBackPressed() {
-        if (searchField.leaveSearch()) {
-            return true;
-        }
-        return super.onBackPressed();
-    }
-
-    @Override
-    public boolean tabsFollowKeyboard() {
-        // the keyboard is for the search: the tabs stay behind it
-        return false;
     }
 }

@@ -1258,7 +1258,13 @@ public class StoryRecorder implements NotificationCenter.NotificationCenterDeleg
         public boolean dispatchKeyEventPreIme(KeyEvent event) {
             if (event != null && event.getKeyCode()
                     == KeyEvent.KEYCODE_BACK && event.getAction() == KeyEvent.ACTION_UP) {
-                onBackPressed();
+                // forkgram-classic: on the bare camera page the caption's emoji/popup state can be
+                // stale (it rides the 12.1.1 design-frozen EmojiView), so onBackPressed() may
+                // consume BACK without closing. Fall back to closing the recorder.
+                if (!onBackPressed() && currentPage == PAGE_CAMERA && currentEditMode == EDIT_MODE_NONE
+                        && galleryListView == null && (collageLayoutView == null || !collageLayoutView.hasContent())) {
+                    close(true);
+                }
                 return true;
             }
             return super.dispatchKeyEventPreIme(event);
@@ -2666,7 +2672,13 @@ public class StoryRecorder implements NotificationCenter.NotificationCenterDeleg
             if (awaitingPlayer) {
                 return;
             }
-            onBackPressed();
+            // forkgram-classic: same fallback as dispatchKeyEventPreIme — on the bare camera page the
+            // caption's stale (12.1.1-frozen) emoji/popup state can make onBackPressed() spuriously
+            // consume the press without closing, so force-close the recorder there.
+            if (!onBackPressed() && currentPage == PAGE_CAMERA && currentEditMode == EDIT_MODE_NONE
+                    && galleryListView == null && (collageLayoutView == null || !collageLayoutView.hasContent())) {
+                close(true);
+            }
         });
         actionBarContainer.addView(backButton, LayoutHelper.createFrame(56, 56, Gravity.TOP | Gravity.LEFT));
         flashViews.add(backButton);
@@ -2943,7 +2955,7 @@ public class StoryRecorder implements NotificationCenter.NotificationCenterDeleg
         actionBarContainer.addView(videoTimerView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 45, Gravity.TOP | Gravity.FILL_HORIZONTAL, 56, 0, 56, 0));
         flashViews.add(videoTimerView);
 
-        MediaController.loadGalleryPhotosAlbums(0);
+        org.telegram.utils.gallery.GalleryStore.getInstance().load(0);
 
         recordControl = new RecordControl(context);
         recordControl.setDelegate(recordControlDelegate);
@@ -7331,7 +7343,7 @@ public class StoryRecorder implements NotificationCenter.NotificationCenterDeleg
             }
         } else if (requestCode == 114) {
             if (granted) {
-                MediaController.loadGalleryPhotosAlbums(0);
+                org.telegram.utils.gallery.GalleryStore.getInstance().load(0);
                 animateGalleryListView(true);
             } else {
                 new AlertDialog.Builder(getContext(), resourcesProvider)

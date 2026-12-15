@@ -1827,6 +1827,9 @@ public class MessagesStorage extends BaseController {
                 if (message.localChannel) {
                     flags |= 2;
                 }
+                if (message.keywordFilterPushText) {
+                    flags |= 4;
+                }
 
                 SQLitePreparedStatement state = database.executeFast("REPLACE INTO unread_push_messages VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)");
                 state.requery();
@@ -4743,6 +4746,7 @@ public class MessagesStorage extends BaseController {
                             }
 
                             MessageObject messageObject = new MessageObject(currentAccount, message, messageText, name, userName, (flags & 1) != 0, (flags & 2) != 0, (message.flags & 0x80000000) != 0, false);
+                            messageObject.keywordFilterPushText = (flags & 4) != 0;
                             final int is_reaction = cursor.intValue(10);
                             messageObject.isReactionPush = is_reaction == 1;
                             messageObject.isStoryReactionPush = is_reaction == 2;
