@@ -1977,7 +1977,7 @@ public class QrShareView extends View {
     private long lastTempChipSec = -1;
     private String tempChipText = "";
 
-    /** The expiry in our glass chip style (no white fill), counting down; stands in for the fee chip without a fee. */
+    /** The expiry countdown stands in for the fee chip without a fee. */
     private void drawTempChip(Canvas c, int w, float a) {
         final long nowMs = System.currentTimeMillis();
         final long left = linkExpires > 0 ? Math.max(0, linkExpires - nowMs / 1000 - 1) : -1;
@@ -1993,11 +1993,7 @@ public class QrShareView extends View {
         final float cw = dp(FEE_PAD) + chipPaint.measureText(s) + dp(FEE_PAD), ch = dp(22), cy = chipCY();
         rect.set((w - cw) / 2f, cy - ch / 2f, (w + cw) / 2f, cy + ch / 2f);
         final boolean light = scene != null && scene.light;
-        glassButton = true;
-        glassSmall = true;
-        drawGlass(c, rect, ch / 2f, light, a);
-        glassButton = false;
-        glassSmall = false;
+        drawClassicControl(c, rect, light, a);
         final int onGlass = light ? 0xE6000000 : 0xF2FFFFFF;
         chipPaint.setColor(Theme_multAlpha(onGlass, a));
         c.drawText(s, rect.left + dp(FEE_PAD), cy + dp(4), chipPaint);
@@ -2177,8 +2173,8 @@ public class QrShareView extends View {
         final float ui = elem(0); // everything starts on the same frame
         uiK = ui;
         // the controls appear by scale only (elemScale): no fade, no offscreen layers around the groups
-        drawTopBar(canvas, glass);
-        drawBottomBar(canvas, glass);
+        drawTopBar(canvas);
+        drawBottomBar(canvas);
         if (menu > 0.001f) {
             drawMenu(canvas, glass); // the chip itself becomes the menu: one shape
         } else {
@@ -4123,10 +4119,8 @@ public class QrShareView extends View {
         chipRect.set(rect);
         final boolean light = scene != null && scene.light;
         if (!chipSkipGlass) {
-            glassButton = true;
             glassSmall = true;
             drawGlass(c, rect, ch / 2f, light, 1f);
-            glassButton = false;
             glassSmall = false;
         }
         drawRipple(c, RP_CHIP, rect, light);
@@ -4814,7 +4808,7 @@ public class QrShareView extends View {
     }
 
     // glass shaders in unit space, placed with a matrix (no per-frame allocation)
-    private boolean glassButton, glassSmall, glassSheet;
+    private boolean glassSmall, glassSheet;
 
     // ---- rim shaders built from RimTune + the backdrop-tinted dark (rebuilt only when either changes)
     private int rimBuiltVersion = -1;
@@ -5155,16 +5149,21 @@ public class QrShareView extends View {
         }
     }
 
-    private void drawTopBar(Canvas c, boolean glass) {
-        // round buttons are 40dp; centred where the profile's glass back button sits (29dp in, middle of the action bar)
+    // [classic] #148: keep the share screen's QR and hit targets, without floating glass controls.
+    private void drawClassicControl(Canvas canvas, RectF bounds, boolean light, float alpha) {
+        final float radius = dp(6);
+        fill.setColor(Theme_multAlpha(light ? 0x14000000 : 0x40000000, alpha));
+        canvas.drawRoundRect(bounds, radius, radius, fill);
+    }
+
+    private void drawTopBar(Canvas c) {
+        // Keep the close button in line with the profile header.
         final float cy = insetTop + ActionBar.getCurrentActionBarHeight() / 2f;
         closeRect.set(dp(29) - dp(20), cy - dp(20), dp(29) + dp(20), cy + dp(20));
         final float es = elemScale(uiK);
         c.save();
         c.scale(es, es, closeRect.centerX(), closeRect.centerY());
-        glassButton = true;
-        drawGlass(c, closeRect, dp(20), scene != null && scene.light, 1f);
-        glassButton = false;
+        drawClassicControl(c, closeRect, scene != null && scene.light, 1f);
         drawRipple(c, RP_CLOSE, closeRect, scene != null && scene.light);
         icClose.setColor(glassIconColor());
         c.save();
@@ -5172,7 +5171,7 @@ public class QrShareView extends View {
         icClose.draw(c);
         c.restore();
         c.restore();
-        // "Scan QR" pill on the right (mirrors the close button's inset), same glass; the scanner grows out of it
+        // The scanner still opens from the same button on the right.
         if (!scanHidden) {
             final boolean light = scene != null && scene.light;
             scanText.setTextSize(dp(14)); // Roboto Medium 14
@@ -5180,9 +5179,7 @@ public class QrShareView extends View {
             scanRect.set(getWidth() - dp(9) - pw, cy - dp(20), getWidth() - dp(9), cy + dp(20));
             c.save();
             c.scale(es, es, scanRect.centerX(), scanRect.centerY());
-            glassButton = true;
-            drawGlass(c, scanRect, dp(20), light, 1f);
-            glassButton = false;
+            drawClassicControl(c, scanRect, light, 1f);
             drawRipple(c, RP_SCAN, scanRect, light);
             icon(c, icScan, scanRect.left + dp(12) + dp(10), cy, dp(20), glassIconColor(), 1f);
             scanText.setColor(glassIconColor());
@@ -5201,7 +5198,7 @@ public class QrShareView extends View {
     private float shareK = 1f, shareFrom = 1f;
     private long shareAt;
 
-    private void drawBottomBar(Canvas c, boolean glass) {
+    private void drawBottomBar(Canvas c) {
         final float sa = 1f - Utilities.clamp01(sheet * 2.2f);
         // the fee menu hides the bar: each control collapses about its own centre (scale → 0.6, opacity mostly in the
         // second half, 220 ms ease-in; showing = the mirror with a soft ≤3% overshoot). No vertical motion. The QR
@@ -5237,8 +5234,7 @@ public class QrShareView extends View {
         final float cy = barCY();
         final int w = getWidth();
         final boolean light = scene != null && scene.light;
-        // exact circles: dp(62) − dp(22) is not 2·dp(20) at every density, and a round rect a pixel narrower than its
-        // radius is not a circle (its rim crescents came out wrong at some tilts, a flash of the whole button)
+        // Match the share and download hit widths at every density.
         final int br = dp(20);
         shareRect.set(dp(42) - br, cy - br, dp(42) + br, cy + br);
         saveRect.set(w - dp(42) - br, cy - br, w - dp(42) + br, cy + br);
@@ -5247,18 +5243,14 @@ public class QrShareView extends View {
         if (a > 0) {
             c.save();
             c.scale(bs * shareScale, bs * shareScale, shareRect.centerX(), cy);
-            glassButton = true;
-            drawGlass(c, shareRect, dp(20), light, a);
-            glassButton = false;
+            drawClassicControl(c, shareRect, light, a);
             drawRipple(c, RP_SHARE, shareRect, light);
             icon(c, icShare, shareRect.centerX(), cy, dp(22), glassIconColor(), a);
             c.restore();
-            // download: the QR to the gallery (same glass, size and ripple as share; collapses with the bar)
+            // Download shares the same size, ripple and collapse behavior.
             c.save();
             c.scale(bs * mscale, bs * mscale, saveRect.centerX(), cy);
-            glassButton = true;
-            drawGlass(c, saveRect, dp(20), light, a);
-            glassButton = false;
+            drawClassicControl(c, saveRect, light, a);
             drawRipple(c, RP_SAVE, saveRect, light);
             icon(c, icDownload, saveRect.centerX(), cy, dp(24), glassIconColor(), a);
             c.restore();
@@ -5267,13 +5259,11 @@ public class QrShareView extends View {
         final float ts = elemScale(uiK) * mscale;
         c.save();
         c.scale(ts, ts, tabsRect.centerX(), tabsRect.centerY());
-        glassButton = true;
-        drawGlass(c, tabsRect, dp(20), light, ma);
-        glassButton = false;
+        drawClassicControl(c, tabsRect, light, ma);
         final float seg = tabsRect.width() / 3f;
         c.save();
         path.rewind();
-        path.addRoundRect(tabsRect, dp(20), dp(20), Path.Direction.CW);
+        path.addRoundRect(tabsRect, dp(6), dp(6), Path.Direction.CW);
         c.clipPath(path);
         for (int i = 0; i < 3; i++) {
             rect3.set(tabsRect.left + seg * i, tabsRect.top, tabsRect.left + seg * (i + 1), tabsRect.bottom);
@@ -7054,9 +7044,11 @@ public class QrShareView extends View {
         final int base = light ? 0x14000000 : 0x2BFFFFFF;
         ownRipplePaint.setColor((base & 0xFFFFFF) | ((int) ((base >>> 24) * e) << 24));
         ownRipplePath.rewind();
-        if (i == RP_CLOSE || i == RP_SHARE || i == RP_SAVE)
-            ownRipplePath.addOval(r, android.graphics.Path.Direction.CW);
-        else if (i >= RP_TAB || i == RP_SCAN) {
+        if (i == RP_CLOSE || i == RP_SHARE || i == RP_SAVE || i == RP_SCAN) {
+            ownRipplePath.addRoundRect(r, dp(6), dp(6), android.graphics.Path.Direction.CW);
+        } else if (i >= RP_TAB && i < RP_TAB + 3) {
+            ownRipplePath.addRect(r, android.graphics.Path.Direction.CW); // clipped by the toolbar
+        } else if (i >= RP_TAB) {
             final float rr = Math.min(dp(20), r.height() / 2f);
             ownRipplePath.addRoundRect(r, rr, rr, android.graphics.Path.Direction.CW);
         } else

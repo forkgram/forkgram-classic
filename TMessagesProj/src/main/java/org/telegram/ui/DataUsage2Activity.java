@@ -98,6 +98,7 @@ public class DataUsage2Activity extends BaseFragment {
 
     @Override
     public View createView(Context context) {
+        useClassicSimpleActionBar(true);
         simpleActionBar.setBackButtonImage(R.drawable.ic_ab_back);
         simpleActionBar.setTitle(LocaleController.getString(R.string.NetworkUsage));
         simpleActionBar.setActionBarMenuOnItemClick(new ActionBar.ActionBarMenuOnItemClick() {
@@ -274,7 +275,8 @@ public class DataUsage2Activity extends BaseFragment {
             setCaptureSectionsDecoratorAllowed(true);
             setLayoutManager(layoutManager = new LinearLayoutManager(context));
             setAdapter(adapter = new Adapter());
-            setSections();
+            // [classic] #5: flat full-width rows — zero the modern card inset+radius (see ThemeActivity).
+            setSections(0, 0, false);
             setOnItemClickListener((view, position) -> {
                 if (view instanceof Cell && position >= 0 && position < itemInners.size()) {
                     ItemInner item = itemInners.get(position);
@@ -1165,25 +1167,6 @@ public class DataUsage2Activity extends BaseFragment {
         public void updateMeasureState(TextPaint paint) {
             paint.baselineShift += (int) (paint.ascent() * ratio);
         }
-    }
-
-    private boolean changeStatusBar;
-
-    @Override
-    public void onTransitionAnimationProgress(boolean isOpen, float progress) {
-        if (progress > .5f && !changeStatusBar) {
-            changeStatusBar = true;
-            NotificationCenter.getGlobalInstance().postNotificationName(NotificationCenter.needCheckSystemBarColors);
-        }
-        super.onTransitionAnimationProgress(isOpen, progress);
-    }
-
-    @Override
-    public boolean isLightStatusBar() {
-        if (!changeStatusBar) {
-            return super.isLightStatusBar();
-        }
-        return AndroidUtilities.computePerceivedBrightness(Theme.getColor(Theme.key_actionBarActionModeDefault)) > 0.721f;
     }
 
     @Override
