@@ -38,7 +38,7 @@
     <string name="ReplaceForwardInfo">Forward opens the share sheet instead of the chat picker.</string>
     <string name="MentionByNameInfo">Autocomplete inserts the person name instead of the username.</string>
     <string name="HideSendAsInfo">Hide the send-as avatar button in the message field.</string>
-    <string name="HideGiftButtonInfo">Hide the gift button in the message field.</string>
+    <string name="HideGiftButtonInfo">Hide gift buttons in chats and channels.</string>
     <string name="DisableLinkPreviewByDefaultInfo">Send messages containing links without a preview attached.</string>
     <string name="ExternalShareSilentByDefault">Share without sound by default</string>
     <string name="ExternalShareSilentByDefaultInfo">Send content shared from other apps without a notification sound by default.</string>

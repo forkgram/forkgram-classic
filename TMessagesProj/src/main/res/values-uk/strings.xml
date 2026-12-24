@@ -134,7 +134,7 @@
     <string name="ReplaceForwardInfo">Пересилання відкриває панель «Поділитися» замість вибору чату.</string>
     <string name="MentionByNameInfo">Автодоповнення вставляє ім\'я людини замість імені користувача.</string>
     <string name="HideSendAsInfo">Приховувати кнопку вибору відправника в полі повідомлення.</string>
-    <string name="HideGiftButtonInfo">Приховувати кнопку подарунків у полі повідомлення.</string>
+    <string name="HideGiftButtonInfo">Приховувати кнопки подарунків у чатах і каналах.</string>
     <string name="DisableLinkPreviewByDefaultInfo">Надсилати повідомлення з посиланнями без прев\'ю.</string>
     <string name="ExternalShareSilentByDefault">Ділитися без звуку за замовчуванням</string>
     <string name="ExternalShareSilentByDefaultInfo">За замовчуванням надсилає вміст з інших застосунків без звуку сповіщення.</string>

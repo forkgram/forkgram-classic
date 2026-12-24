@@ -134,7 +134,7 @@
     <string name="ReplaceForwardInfo">전달하면 채팅 선택 대신 공유 시트가 열립니다.</string>
     <string name="MentionByNameInfo">자동 완성이 사용자 이름 대신 사람 이름을 삽입합니다.</string>
     <string name="HideSendAsInfo">메시지 입력란의 보낸 사람 선택 버튼을 숨깁니다.</string>
-    <string name="HideGiftButtonInfo">메시지 입력란의 선물 버튼을 숨깁니다.</string>
+    <string name="HideGiftButtonInfo">채팅과 채널에서 선물 버튼을 숨깁니다.</string>
     <string name="DisableLinkPreviewByDefaultInfo">링크가 포함된 메시지를 미리보기 없이 보냅니다.</string>
     <string name="ExternalShareSilentByDefault">기본적으로 소리 없이 공유</string>
     <string name="ExternalShareSilentByDefaultInfo">다른 앱에서 공유한 콘텐츠를 기본적으로 알림음 없이 보냅니다.</string>

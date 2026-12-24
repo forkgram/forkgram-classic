@@ -134,7 +134,7 @@
     <string name="ReplaceForwardInfo">إعادة التوجيه تفتح لوحة المشاركة بدلاً من محدد الدردشة.</string>
     <string name="MentionByNameInfo">الإكمال التلقائي يُدرج اسم الشخص بدلاً من اسم المستخدم.</string>
     <string name="HideSendAsInfo">إخفاء زر الإرسال باسم في حقل الرسالة.</string>
-    <string name="HideGiftButtonInfo">إخفاء زر الهدايا في حقل الرسالة.</string>
+    <string name="HideGiftButtonInfo">إخفاء أزرار الهدايا في الدردشات والقنوات.</string>
     <string name="DisableLinkPreviewByDefaultInfo">إرسال الرسائل التي تحتوي على روابط بدون معاينة.</string>
     <string name="ExternalShareSilentByDefault">المشاركة بدون صوت افتراضيًا</string>
     <string name="ExternalShareSilentByDefaultInfo">إرسال المحتوى المشارَك من التطبيقات الأخرى بدون صوت إشعار افتراضيًا.</string>

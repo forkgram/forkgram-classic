@@ -134,7 +134,7 @@
     <string name="ReplaceForwardInfo">Inoltra apre il pannello di condivisione invece del selettore di chat.</string>
     <string name="MentionByNameInfo">Il completamento automatico inserisce il nome della persona invece del nome utente.</string>
     <string name="HideSendAsInfo">Nascondere il pulsante invia come nel campo del messaggio.</string>
-    <string name="HideGiftButtonInfo">Nascondere il pulsante dei regali nel campo del messaggio.</string>
+    <string name="HideGiftButtonInfo">Nascondere i pulsanti dei regali nelle chat e nei canali.</string>
     <string name="DisableLinkPreviewByDefaultInfo">Inviare messaggi con link senza anteprima.</string>
     <string name="ExternalShareSilentByDefault">Condividi senza suono per impostazione predefinita</string>
     <string name="ExternalShareSilentByDefaultInfo">Invia normalmente senza suono di notifica i contenuti condivisi da altre app.</string>

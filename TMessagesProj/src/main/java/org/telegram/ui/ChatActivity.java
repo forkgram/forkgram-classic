@@ -438,11 +438,10 @@ public class ChatActivity extends BaseFragment implements NotificationCenter.Not
     private AnimatorSet bottomOverlayAnimation;
     private boolean bottomOverlayChatWaitsReply;
     private ImageView bottomGiftButton;
-    // [classic] #104: the gift button sat in the bottom bar's right corner, exactly where the thumb
-    // lands while scrolling, so it got hit constantly. Classic drops it. Upstream already kills its
-    // twin in the message field the same way (see ChatActivityEnterView.updateGiftButton()'s
-    // leading `false &&`); flip this to re-enable the whole thing.
-    private static final boolean GIFT_BUTTON_ENABLED = false;
+    // [classic] #104: use the same opt-in hiding preference as the message field.
+    private static boolean isChannelGiftButtonEnabled() {
+        return !MessagesController.getGlobalMainSettings().getBoolean("hideGiftButton", false);
+    }
     private HintView2 bottomGiftHintView;
     private ImageView bottomSuggestButton;
     private boolean channelSuggestionsInMenu;
@@ -3051,6 +3050,7 @@ public class ChatActivity extends BaseFragment implements NotificationCenter.Not
         getNotificationCenter().addObserver(this, NotificationCenter.botInfoDidLoad);
         getNotificationCenter().addObserver(this, NotificationCenter.chatInfoCantLoad);
         getNotificationCenter().addObserver(this, NotificationCenter.userInfoDidLoad);
+        getNotificationCenter().addObserver(this, NotificationCenter.didUpdatePremiumGiftFieldIcon); // [classic] #104
         getNotificationCenter().addObserver(this, NotificationCenter.pinnedInfoDidLoad);
         getNotificationCenter().addObserver(this, NotificationCenter.topicsDidLoaded);
         getNotificationCenter().addObserver(this, NotificationCenter.chatWasBoostedByUser);
@@ -3556,6 +3556,7 @@ public class ChatActivity extends BaseFragment implements NotificationCenter.Not
         getNotificationCenter().removeObserver(this, NotificationCenter.peerSettingsDidLoad);
         getNotificationCenter().removeObserver(this, NotificationCenter.newDraftReceived);
         getNotificationCenter().removeObserver(this, NotificationCenter.userInfoDidLoad);
+        getNotificationCenter().removeObserver(this, NotificationCenter.didUpdatePremiumGiftFieldIcon); // [classic] #104
         getNotificationCenter().removeObserver(this, NotificationCenter.pinnedInfoDidLoad);
         getNotificationCenter().removeObserver(this, NotificationCenter.topicsDidLoaded);
         getNotificationCenter().removeObserver(this, NotificationCenter.chatWasBoostedByUser);
@@ -21591,7 +21592,9 @@ public class ChatActivity extends BaseFragment implements NotificationCenter.Not
 
     @Override
     public void didReceivedNotification(int id, int account, final Object... args) {
-        if (id == NotificationCenter.messagesDidLoad) {
+        if (id == NotificationCenter.didUpdatePremiumGiftFieldIcon) {
+            updateBottomOverlay(true);
+        } else if (id == NotificationCenter.messagesDidLoad) {
             int guid = (Integer) args[10];
             if (guid != classGuid) {
                 return;
@@ -28932,9 +28935,11 @@ public class ChatActivity extends BaseFragment implements NotificationCenter.Not
         if (channelMuteActionHidden) {
             bottomOverlayChatText.setVisibility(View.INVISIBLE);
         }
-        boolean hasOtherBottomActions = (showGiftButton && GIFT_BUTTON_ENABLED) || bottomOverlayProgress.getTag() != null;
+        final boolean giftButtonAvailable = showGiftButton && isChannelGiftButtonEnabled();
+        boolean hasOtherBottomActions = giftButtonAvailable || bottomOverlayProgress.getTag() != null;
+        // [classic] #104: Gift and Direct Message both use the right-hand slot.
         channelSuggestionsInMenu = showSuggestButton
-                && (collapseActionArea || channelMuteActionHidden && !hasOtherBottomActions)
+                && (collapseActionArea || giftButtonAvailable || channelMuteActionHidden && !hasOtherBottomActions)
                 && headerItem != null && headerItem.getVisibility() == View.VISIBLE
                 && bottomOverlayChat.getVisibility() == View.VISIBLE;
         if (headerItem != null) {
@@ -28944,7 +28949,9 @@ public class ChatActivity extends BaseFragment implements NotificationCenter.Not
                 && (!showSuggestButton || channelSuggestionsInMenu);
         bottomOverlayChatHost.setVisibility(collapseActionArea || collapseEmptyChannelBar ? View.GONE : View.VISIBLE);
         showSuggestButton(showSuggestButton && !channelSuggestionsInMenu && bottomOverlayChat.getVisibility() == View.VISIBLE, animated);
-        showGiftButton(showGiftButton && bottomOverlayChat.getVisibility() == View.VISIBLE, animated);
+        // Keep Direct Message reachable if a preview has no available header menu.
+        showGiftButton(giftButtonAvailable && (!showSuggestButton || channelSuggestionsInMenu)
+                && bottomOverlayChat.getVisibility() == View.VISIBLE, animated);
         showSearchButton(!channelMuteActionHidden && showSearchButton && bottomOverlayChat.getVisibility() == View.VISIBLE, animated);
         if (wasActionAreaCollapsed != isBottomActionAreaCollapsed() && contentView != null) {
             contentView.requestLayout();
@@ -28954,7 +28961,7 @@ public class ChatActivity extends BaseFragment implements NotificationCenter.Not
 
     private void showGiftButton(boolean show, boolean animated) {
         if (getContext() == null) return;
-        show = show && GIFT_BUTTON_ENABLED; // [classic] #104
+        show = show && isChannelGiftButtonEnabled(); // [classic] #104
         // [classic] #104: returning before the view is ever inflated also suppresses the one-off
         // "send a gift" hint below (same guard upstream uses in updateGiftButton()).
         if (!show && bottomGiftButton == null) return;
@@ -45834,9 +45841,9 @@ public class ChatActivity extends BaseFragment implements NotificationCenter.Not
         }
 
         if (chatInfo != null) {
-            // [classic] #104: fold the kill switch in here too, otherwise this never equalises for a
+            // [classic] #104: apply the preference here too, otherwise this never equalises for a
             // gift-enabled channel and re-runs updateBottomOverlay() on every chat-info update.
-            final boolean giftUpdate = (chatInfo.stargifts_available && GIFT_BUTTON_ENABLED)
+            final boolean giftUpdate = (chatInfo.stargifts_available && isChannelGiftButtonEnabled())
                 != (bottomGiftButton != null && bottomGiftButton.getVisibility() == View.VISIBLE);
 
             final boolean suggestUpdate = (currentChat != null && currentChat.broadcast_messages_allowed && currentChat.linked_monoforum_id != 0)

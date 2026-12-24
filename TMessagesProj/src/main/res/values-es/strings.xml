@@ -134,7 +134,7 @@
     <string name="ReplaceForwardInfo">Reenviar abre el panel de compartir en lugar del selector de chats.</string>
     <string name="MentionByNameInfo">El autocompletado inserta el nombre de la persona en lugar del nombre de usuario.</string>
     <string name="HideSendAsInfo">Ocultar el botón de enviar como en el campo de mensaje.</string>
-    <string name="HideGiftButtonInfo">Ocultar el botón de regalos en el campo de mensaje.</string>
+    <string name="HideGiftButtonInfo">Ocultar los botones de regalos en chats y canales.</string>
     <string name="DisableLinkPreviewByDefaultInfo">Enviar mensajes con enlaces sin vista previa.</string>
     <string name="ExternalShareSilentByDefault">Compartir sin sonido por defecto</string>
     <string name="ExternalShareSilentByDefaultInfo">Envía por defecto sin sonido de notificación el contenido compartido desde otras aplicaciones.</string>

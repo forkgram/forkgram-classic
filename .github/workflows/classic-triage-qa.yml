@@ -1,0 +1,114 @@
+name: Classic triage QA (no release)
+
+on:
+  push:
+    branches:
+      - qa/classic-13.3.18-triage-20261224
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          submodules: recursive
+          persist-credentials: false
+      - name: Verify QA checkout
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ "$GITHUB_REPOSITORY" == forkgram/forkgram-classic ]]
+          [[ "$GITHUB_REF" == refs/heads/qa/classic-13.3.18-triage-20261224 ]]
+          [[ "$(git rev-parse HEAD)" == "$GITHUB_SHA" ]]
+          git merge-base --is-ancestor ae09839492582f6838be18438e0661883b898a0e HEAD
+          grep -qxF 'APP_VERSION_NAME=13.3.18' gradle.properties
+          git diff --check ae09839492582f6838be18438e0661883b898a0e HEAD
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          cache-read-only: true
+      - name: Free up disk space
+        uses: jlumbroso/free-disk-space@54081f138730dfa15788a46383842cd2f914a1be
+        with:
+          tool-cache: false
+          android: false
+      - uses: nttld/setup-ndk@v1.4.2
+        with:
+          ndk-version: r27c
+          link-to-sdk: true
+      - name: Install pinned NDK
+        run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "ndk;27.2.12479018" >/dev/null
+      - name: Install the native toolchain
+        run: |
+          sudo apt-get update
+          sudo apt-get -y install ninja-build meson nasm gperf pkg-config unzip
+          for crate in TMessagesProj/jni/{rust-bundle,wallet-engine,twidget/rust,twidget/client}; do
+            (cd "$crate" && rustup show active-toolchain && rustup target add aarch64-linux-android armv7-linux-androideabi i686-linux-android x86_64-linux-android)
+          done
+      - name: Configure isolated QA identity
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          from pathlib import Path
+          path = Path('TMessagesProj_App/build.gradle')
+          source = path.read_text()
+          old = 'defaultConfig.applicationId = "org.forkgram.classic"'
+          assert source.count(old) == 2
+          path.write_text(source.replace(old, 'defaultConfig.applicationId = "org.forkgram.classic.qa.triage"'))
+          path = Path('gradle.properties')
+          options = {'APP_ID': '1', 'APP_HASH': '00000000000000000000000000000000',
+                     'USER_ID_OWNER': '0', 'CHECK_UPDATES': '0', 'ADDITIONAL_BUILD_NUMBER': '0',
+                     'LASTFM_API_KEY': '0', 'LASTFM_API_SECRET': '0',
+                     'org.gradle.workers.max': '1'}
+          lines = path.read_text().splitlines()
+          lines = [line for line in lines if line.partition('=')[0] not in options]
+          path.write_text('\n'.join(lines + [f'{key}={value}' for key, value in options.items()]) + '\n')
+          PY
+      - name: Remove Google Play client dependencies
+        working-directory: TMessagesProj_App
+        run: bash ../prebuild_fdroid.sh --without-google-play
+      - name: Build unsigned release-mode QA APK
+        run: |
+          ./gradlew -PunsignedCiRelease=true --init-script .github/foss/check-foss-dependencies.gradle \
+            :TMessagesProj_App:verifyFossRuntime :TMessagesProj_App:assembleAfatRelease
+      - name: Sign with ephemeral QA key and verify APK
+        shell: bash
+        run: |
+          set -euo pipefail
+          tools="$ANDROID_HOME/build-tools/36.0.0"
+          mapfile -t apks < <(find TMessagesProj_App/build/outputs/apk/afat/release -maxdepth 1 -type f -name '*.apk')
+          [[ "${#apks[@]}" == 1 ]]
+          mkdir dist
+          keytool -genkeypair -noprompt -keystore "$RUNNER_TEMP/classic-qa.jks" -storepass android \
+            -keypass android -alias qa -dname "CN=Classic QA" -keyalg RSA -keysize 2048 -validity 30
+          "$tools/zipalign" -P 16 -f 4 "${apks[0]}" "$RUNNER_TEMP/classic-qa-aligned.apk"
+          "$tools/apksigner" sign --ks "$RUNNER_TEMP/classic-qa.jks" --ks-key-alias qa \
+            --ks-pass pass:android --key-pass pass:android --out dist/Classic-QA.apk "$RUNNER_TEMP/classic-qa-aligned.apk"
+          cert=$("$tools/apksigner" verify --print-certs dist/Classic-QA.apk | grep -oP '^Signer #1 certificate SHA-256 digest: \K[0-9a-f]+$')
+          [[ "$cert" =~ ^[0-9a-f]{64}$ ]]
+          base_code=$(grep -oP '^APP_VERSION_CODE=\K[0-9]+$' gradle.properties)
+          python3 - <<'PY'
+          from pathlib import Path
+          src = Path('.github/foss/verify_foss_apk.py').read_text()
+          assert src.count('"org.forkgram.classic"') == 1
+          Path('verify-foss-qa.py').write_text(src.replace('"org.forkgram.classic"', '"org.forkgram.classic.qa.triage"'))
+          PY
+          python3 verify-foss-qa.py dist/Classic-QA.apk --tools "$tools" --version 13.3.18.0 \
+            --code "${base_code}09" --signer "$cert" --abis arm64-v8a armeabi-v7a
+          git rev-parse HEAD > dist/built-sha.txt
+          sha256sum dist/Classic-QA.apk > dist/apk-sha256.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: classic-triage-qa
+          path: dist/
+          retention-days: 2
+          if-no-files-found: error
