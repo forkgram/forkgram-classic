@@ -63,7 +63,12 @@ jobs:
           source = path.read_text()
           old = 'defaultConfig.applicationId = "org.forkgram.classic"'
           assert source.count(old) == 2
-          path.write_text(source.replace(old, 'defaultConfig.applicationId = "org.forkgram.classic.qa.triage"'))
+          source = source.replace(old, 'defaultConfig.applicationId = "org.forkgram.classic.qa.triage"')
+          # Reflection-based offline fixtures need stable Java names. Apply only in this runner;
+          # the actual release build retains its regular minification and resource shrinking.
+          release = 'if (!fdroid && !unsignedCiRelease) signingConfig signingConfigs.release\n            minifyEnabled true\n            shrinkResources true'
+          assert source.count(release) == 1
+          path.write_text(source.replace(release, release.replace('minifyEnabled true', 'minifyEnabled false').replace('shrinkResources true', 'shrinkResources false')))
           path = Path('gradle.properties')
           options = {'APP_ID': '1', 'APP_HASH': '00000000000000000000000000000000',
                      'USER_ID_OWNER': '0', 'CHECK_UPDATES': '0', 'ADDITIONAL_BUILD_NUMBER': '0',
@@ -76,7 +81,7 @@ jobs:
       - name: Remove Google Play client dependencies
         working-directory: TMessagesProj_App
         run: bash ../prebuild_fdroid.sh --without-google-play
-      - name: Build unsigned release-mode QA APK
+      - name: Build unsigned unminified QA APK
         run: |
           ./gradlew -PunsignedCiRelease=true --init-script .github/foss/check-foss-dependencies.gradle \
             :TMessagesProj_App:verifyFossRuntime :TMessagesProj_App:assembleAfatRelease

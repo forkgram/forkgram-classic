@@ -12571,4 +12571,10 @@
     <string name="PodcastOpenEpisode">Show episode in podcasts</string>
     <string name="ImportedVoiceWaveform">Send OGG as voice</string>
     <string name="ImportedVoiceWaveformInfo">Send Ogg Opus files as voice messages with a new random waveform each time.</string>
+    <string name="ClassicKeywordFilter">Keyword filter</string>
+    <string name="ClassicKeywordFilterInfo">Enter words, tags or links separated by commas or new lines. Matching messages and their albums are hidden only on this device, and their notifications are muted.</string>
+    <string name="ClassicKeywordFilterGroups">Filter messages in groups</string>
+    <string name="ClassicKeywordFilterChannels">Filter messages in channels</string>
+    <string name="ClassicKeywordFilterPrivate">Filter messages in private chats</string>
+    <string name="ClassicKeywordHiddenMessage">Message hidden by keyword filter</string>
 </resources>

@@ -45,6 +45,7 @@ import org.telegram.messenger.forkgram.ForkOfflineTranscribe;
 import org.telegram.messenger.forkgram.ForkOfflineTranslate;
 import org.telegram.messenger.forkgram.ForkSettings;
 import org.telegram.messenger.forkgram.ImportedVoiceWaveform;
+import org.telegram.messenger.forkgram.KeywordFilter;
 import org.telegram.messenger.forkgram.DrawerItemsHelper;
 import org.telegram.messenger.forkgram.ForkSettingsLock;
 import org.telegram.messenger.forkgram.HiddenAccountHelper;
@@ -133,6 +134,10 @@ public class ForkSettingsActivity extends BaseFragment {
     public static final int ID_SHOW_AI_SUMMARY = 900; // [classic] #118
     public static final int ID_HIDE_GIFT_BUTTON = 901; // [classic] #104
     public static final int ID_CLASSIC_BLUE_HEADER = 902; // [classic] #112
+    public static final int ID_KEYWORD_FILTER_WORDS = 903; // [classic] #126
+    public static final int ID_KEYWORD_FILTER_GROUPS = 904;
+    public static final int ID_KEYWORD_FILTER_CHANNELS = 905;
+    public static final int ID_KEYWORD_FILTER_PRIVATE = 906;
 
     public static final int ID_DISABLE_QUICK_REACTION = 40;
     public static final int ID_HIDE_MESSAGE_REACTIONS = 41;
@@ -686,6 +691,13 @@ public class ForkSettingsActivity extends BaseFragment {
         items.add(UItem.asShadow(LocaleController.getString(R.string.FolderTabsStyleInfo)));
 
         items.add(UItem.asHeader(LocaleController.getString(R.string.FilterChats)));
+        items.add(UItem.asSettingsCell(ID_KEYWORD_FILTER_WORDS, LocaleController.getString(R.string.ClassicKeywordFilter), null));
+        items.add(UItem.asButtonCheck(ID_KEYWORD_FILTER_GROUPS, LocaleController.getString(R.string.ClassicKeywordFilterGroups), null)
+            .setChecked(pref(KeywordFilter.GROUPS, false)));
+        items.add(UItem.asButtonCheck(ID_KEYWORD_FILTER_CHANNELS, LocaleController.getString(R.string.ClassicKeywordFilterChannels), null)
+            .setChecked(pref(KeywordFilter.CHANNELS, false)));
+        items.add(UItem.asButtonCheck(ID_KEYWORD_FILTER_PRIVATE, LocaleController.getString(R.string.ClassicKeywordFilterPrivate), null)
+            .setChecked(pref(KeywordFilter.PRIVATE, false)));
         items.add(UItem.asButtonCheck(ID_REPLACE_FORWARD, LocaleController.getString(R.string.ReplaceForward), LocaleController.getString(R.string.ReplaceForwardInfo))
             .setChecked(pref("replaceForward", true)).setMultiline(true));
         items.add(UItem.asButtonCheck(ID_MENTION_BY_NAME, LocaleController.getString(R.string.MentionByName), LocaleController.getString(R.string.MentionByNameInfo))
@@ -963,6 +975,17 @@ public class ForkSettingsActivity extends BaseFragment {
         } else if (id == ID_DEFAULT_FOLDER) {
             showDefaultFolderDialog();
 
+        } else if (id == ID_KEYWORD_FILTER_WORDS) {
+            showKeywordFilterDialog();
+        } else if (id == ID_KEYWORD_FILTER_GROUPS) {
+            toggle(KeywordFilter.GROUPS, item, view);
+            refreshKeywordNotifications();
+        } else if (id == ID_KEYWORD_FILTER_CHANNELS) {
+            toggle(KeywordFilter.CHANNELS, item, view);
+            refreshKeywordNotifications();
+        } else if (id == ID_KEYWORD_FILTER_PRIVATE) {
+            toggle(KeywordFilter.PRIVATE, item, view);
+            refreshKeywordNotifications();
         } else if (id == ID_REPLACE_FORWARD) {
             toggle("replaceForward", item, view);
         } else if (id == ID_MENTION_BY_NAME) {
@@ -1357,6 +1380,46 @@ public class ForkSettingsActivity extends BaseFragment {
         if (button != null) {
             button.setTextColor(Theme.getColor(Theme.key_text_RedBold));
         }
+    }
+
+    private void refreshKeywordNotifications() {
+        for (int account = 0; account < UserConfig.MAX_ACCOUNT_COUNT; ++account) {
+            if (UserConfig.getInstance(account).isClientActivated()
+                    && !HiddenAccountHelper.isAccountHidden(account)
+                    && (org.telegram.messenger.SharedConfig.showNotificationsForAllAccounts
+                        || account == UserConfig.selectedAccount)) {
+                org.telegram.messenger.NotificationsController.getInstance(account).showNotifications();
+            }
+        }
+    }
+
+    private void showKeywordFilterDialog() {
+        Context context = getParentActivity();
+        if (context == null) return;
+        EditTextBoldCursor input = new EditTextBoldCursor(context);
+        input.setTextColor(Theme.getColor(Theme.key_dialogTextBlack));
+        input.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 16);
+        input.setSingleLine(false);
+        input.setMinLines(3);
+        input.setMaxLines(6);
+        input.setGravity(Gravity.TOP | Gravity.START);
+        input.setInputType(android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE);
+        input.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(4096)});
+        input.setText(prefs().getString(KeywordFilter.WORDS, ""));
+        LinearLayout layout = new LinearLayout(context);
+        layout.setOrientation(LinearLayout.VERTICAL);
+        layout.setPadding(AndroidUtilities.dp(24), 0, AndroidUtilities.dp(24), 0);
+        layout.addView(input, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
+        showDialog(new AlertDialog.Builder(context)
+                .setTitle(LocaleController.getString(R.string.ClassicKeywordFilter))
+                .setMessage(LocaleController.getString(R.string.ClassicKeywordFilterInfo))
+                .setView(layout)
+                .setNegativeButton(LocaleController.getString(R.string.Cancel), null)
+                .setPositiveButton(LocaleController.getString(R.string.Save), (dialog, which) -> {
+                    prefs().edit().putString(KeywordFilter.WORDS, input.getText().toString()).apply();
+                    listView.adapter.update(false);
+                    refreshKeywordNotifications();
+                }).create());
     }
 
     private void showCustomTitleDialog(View view) {

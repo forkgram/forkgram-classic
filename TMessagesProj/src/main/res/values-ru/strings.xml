@@ -639,4 +639,10 @@
     <string name="PodcastOpenEpisode">Показать выпуск в подкастах</string>
     <string name="ImportedVoiceWaveform">Отправлять OGG как голосовые</string>
     <string name="ImportedVoiceWaveformInfo">Отправлять файлы Ogg Opus как голосовые сообщения с новой случайной формой волны при каждой отправке.</string>
+    <string name="ClassicKeywordFilter">Фильтр по словам</string>
+    <string name="ClassicKeywordFilterInfo">Укажите слова, теги или ссылки через запятую или с новой строки. Подходящие сообщения и их альбомы скрываются только на этом устройстве, а уведомления о них отключаются.</string>
+    <string name="ClassicKeywordFilterGroups">Фильтровать сообщения в группах</string>
+    <string name="ClassicKeywordFilterChannels">Фильтровать сообщения в каналах</string>
+    <string name="ClassicKeywordFilterPrivate">Фильтровать сообщения в личных чатах</string>
+    <string name="ClassicKeywordHiddenMessage">Сообщение скрыто фильтром</string>
 </resources>

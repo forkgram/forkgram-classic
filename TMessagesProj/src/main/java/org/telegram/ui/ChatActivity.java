@@ -188,6 +188,8 @@ import org.telegram.messenger.VideoEditedInfo;
 import org.telegram.messenger.browser.Browser;
 import org.telegram.messenger.forkgram.ExtractMediaFromPreview;
 import org.telegram.messenger.forkgram.FormattingMenu;
+import org.telegram.messenger.forkgram.KeywordFilter;
+import org.telegram.messenger.forkgram.KeywordFilterPolicy;
 import org.telegram.messenger.support.LongSparseIntArray;
 import org.telegram.messenger.utils.PhotoUtilities;
 import org.telegram.messenger.utils.tlutils.TlUtils;
@@ -6693,6 +6695,7 @@ public class ChatActivity extends BaseFragment implements NotificationCenter.Not
                     int index = position - chatAdapter.messagesStartRow;
                     if (index >= 0 && index < chatAdapter.getMessages().size()) {
                         MessageObject message = chatAdapter.getMessages().get(index);
+                        if (chatAdapter.isKeywordHidden(message)) return false;
                         MessageObject.GroupedMessages group = getValidGroupedMessage(message);
                         if (group != null) {
                             MessageObject.GroupedMessagePosition pos = group.getPosition(message);
@@ -6809,6 +6812,7 @@ public class ChatActivity extends BaseFragment implements NotificationCenter.Not
                     int idx = position - chatAdapter.messagesStartRow;
                     if (idx >= 0 && idx < chatAdapter.getMessages().size()) {
                         MessageObject message = chatAdapter.getMessages().get(idx);
+                        if (chatAdapter.isKeywordHidden(message)) return 1000;
                         MessageObject.GroupedMessages groupedMessages = getValidGroupedMessage(message);
                         if (groupedMessages != null) {
                             return groupedMessages.getPosition(message).spanSize;
@@ -31174,6 +31178,9 @@ public class ChatActivity extends BaseFragment implements NotificationCenter.Not
     @Override
     public void onResume() {
         super.onResume();
+        if (chatAdapter != null) {
+            chatAdapter.refreshKeywordFilter();
+        }
         updateReactionsMentionButton(false); // [classic] #127: refresh after changing the display preference.
         checkShowBlur(false);
         activityResumeTime = System.currentTimeMillis();
@@ -37817,7 +37824,63 @@ public class ChatActivity extends BaseFragment implements NotificationCenter.Not
             && (quickShareSelectorOverlay == null || !quickShareSelectorOverlay.isActive());
     }
 
+    // [classic] #126: a local presentation placeholder, keeping the original row and message identity.
+    private class KeywordHiddenCell extends ChatActionCell {
+        private MessageObject hiddenMessage;
+
+        KeywordHiddenCell(Context context) {
+            super(context, true, ChatActivity.this.themeDelegate);
+        }
+
+        void bind(MessageObject message) {
+            hiddenMessage = message;
+            setCustomText(LocaleController.getString(R.string.ClassicKeywordHiddenMessage));
+        }
+
+        @Override
+        public void setMessageObject(MessageObject message) {
+            bind(message);
+        }
+
+        @Override
+        public void setMessageObject(MessageObject message, boolean force) {
+            bind(message);
+        }
+
+        @Override
+        public MessageObject getMessageObject() {
+            return hiddenMessage;
+        }
+    }
+
     public class ChatActivityAdapter extends RecyclerAnimationScrollHelper.AnimatableAdapter {
+        private static final int TYPE_KEYWORD_HIDDEN = 11;
+        private KeywordFilter keywordFilter = KeywordFilterPolicy.read();
+
+        void refreshKeywordFilter() {
+            KeywordFilter filter = KeywordFilterPolicy.read();
+            if (!filter.sameAs(keywordFilter)) {
+                keywordFilter = filter;
+                notifyDataSetChanged();
+            }
+        }
+
+        private boolean isKeywordHidden(MessageObject message) {
+            if (!keywordFilter.isEnabled() || chatMode != MODE_DEFAULT || currentEncryptedChat != null
+                    || !KeywordFilterPolicy.isEligible(message, currentAccount)) {
+                return false;
+            }
+            if (KeywordFilterPolicy.matches(keywordFilter, message, currentAccount)) return true;
+            // A caption belongs to the whole album. Collapse all its incoming members as
+            // independent full-width placeholders; retain IDs and leave model/layout data untouched.
+            MessageObject.GroupedMessages group = getValidGroupedMessage(message);
+            if (group != null) {
+                for (MessageObject member : group.messages) {
+                    if (KeywordFilterPolicy.matches(keywordFilter, member, currentAccount)) return true;
+                }
+            }
+            return false;
+        }
 
         private Context mContext;
         private boolean isBot;
@@ -38398,6 +38461,8 @@ public class ChatActivity extends BaseFragment implements NotificationCenter.Not
                     }
                 };
                 view.setBackgroundColor(0xFF00FF00);
+            } else if (viewType == TYPE_KEYWORD_HIDDEN) {
+                view = new KeywordHiddenCell(mContext);
             } else if (viewType == 10) {
                 // [classic] #128: restore MessageObject.contentType == 10 (unsupported messages) handling from the base.
                 ChatMessageUnsupportedCell cell = new ChatMessageUnsupportedCell(mContext, themeDelegate);
@@ -38465,7 +38530,9 @@ public class ChatActivity extends BaseFragment implements NotificationCenter.Not
                 MessageObject message = messages.get(position - messagesStartRow);
                 View view = holder.itemView;
 
-                if (view instanceof ChatMessageCell) {
+                if (view instanceof KeywordHiddenCell) {
+                    ((KeywordHiddenCell) view).bind(message);
+                } else if (view instanceof ChatMessageCell) {
                     final ChatMessageCell messageCell = (ChatMessageCell) view;
                     MessageObject.GroupedMessages groupedMessages = getValidGroupedMessage(message);
                     messageCell.isChat = currentChat != null || UserObject.isUserSelf(currentUser) || UserObject.isReplyUser(currentUser) || (chatMode == MODE_SEARCH);
@@ -38989,7 +39056,8 @@ public class ChatActivity extends BaseFragment implements NotificationCenter.Not
                 } else {
                     messages = ChatActivity.this.messages;
                 }
-                return messages.get(position - messagesStartRow).contentType;
+                MessageObject message = messages.get(position - messagesStartRow);
+                return isKeywordHidden(message) ? TYPE_KEYWORD_HIDDEN : message.contentType;
             } else if (position == botInfoRow) {
                 return 3;
             } else if (position == userInfoRow) {
