@@ -738,6 +738,7 @@ public class FiltersSetupActivity extends BaseFragment implements NotificationCe
 
     @Override
     public View createView(Context context) {
+        useClassicSimpleActionBar(true);
         setHasOwnBackground(true);
         simpleActionBar.setBackButtonImage(R.drawable.ic_ab_back);
         simpleActionBar.setTitle(LocaleController.getString(R.string.Filters));
@@ -772,8 +773,8 @@ public class FiltersSetupActivity extends BaseFragment implements NotificationCe
                 return !(child instanceof FilterCell) || ((FilterCell) child).getDraggingProgress() <= 0;
             }
         };
-        listView.setSections();
-        listView.setClipChildren(false);
+        // [classic] #5: flat full-width rows — zero the modern card inset+radius (see ThemeActivity).
+        listView.setSections(0, 0, false);
         DefaultItemAnimator itemAnimator = new DefaultItemAnimator();
         itemAnimator.setDurations(350);
         itemAnimator.setInterpolator(CubicBezierInterpolator.EASE_OUT_QUINT);

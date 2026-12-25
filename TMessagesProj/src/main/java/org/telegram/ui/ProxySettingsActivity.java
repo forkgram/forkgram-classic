@@ -205,8 +205,11 @@ public class ProxySettingsActivity extends BaseFragment {
 
     @Override
     public View createView(Context context) {
+        useClassicSimpleActionBar(true);
         setHasOwnBackground(true);
         simpleActionBar.setTitle(LocaleController.getString(R.string.ProxyDetails));
+        simpleActionBar.getTitleTextView().setGravity(
+                (LocaleController.isRTL ? Gravity.RIGHT : Gravity.LEFT) | Gravity.CENTER_VERTICAL);
         simpleActionBar.setBackButtonImage(R.drawable.ic_ab_back);
         if (parentLayout != null && parentLayout.isLayersLayout()) {
             simpleActionBar.setOccupyStatusBar(false);
@@ -260,6 +263,7 @@ public class ProxySettingsActivity extends BaseFragment {
 
         fragmentView = new FrameLayout(context);
         FrameLayout frameLayout = (FrameLayout) fragmentView;
+        ThemeBind.backgroundColor(frameLayout, Theme.key_windowBackgroundGray, getResourceProvider());
 
         linearLayout2 = new SectionsScrollView.SectionsLinearLayout(context) {
             @Override
