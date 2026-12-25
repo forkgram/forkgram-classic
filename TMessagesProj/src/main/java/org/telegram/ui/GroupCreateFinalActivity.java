@@ -461,6 +461,8 @@ public class GroupCreateFinalActivity extends BaseFragment implements Notificati
         // the first section of the list: the avatar and the name
         editTextContainer = new FrameLayout(context);
         editTextContainer.setLayoutParams(new RecyclerView.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        // [classic] #20: flat, full-width header.
+        editTextContainer.setBackgroundColor(getThemedColor(Theme.key_windowBackgroundWhite));
 
         avatarImage = new BackupImageView(context) {
             @Override
@@ -601,8 +603,8 @@ public class GroupCreateFinalActivity extends BaseFragment implements Notificati
         editTextContainer.addView(editText, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.CENTER_VERTICAL, LocaleController.isRTL ? 5 : 96, 0, LocaleController.isRTL ? 96 : 5, 0));
 
         listView = new RecyclerListView(context);
-        listView.setSections();
-        listView.setSectionsDrawBackground(true);
+        // [classic] #5: flat full-width rows — zero the modern card inset+radius (see ThemeActivity).
+        listView.setSections(0, 0, false);
         linearLayoutManager = new LinearLayoutManager(context, LinearLayoutManager.VERTICAL, false);
 
         listView.setAdapter(adapter = new GroupCreateAdapter(context));
@@ -1081,6 +1083,9 @@ public class GroupCreateFinalActivity extends BaseFragment implements Notificati
 
         ThemeDescription.ThemeDescriptionDelegate cellDelegate = this::cellDelegateThemeColors;
 
+        themeDescriptions.add(new ThemeDescription(fragmentView, ThemeDescription.FLAG_BACKGROUND, null, null, null, null, Theme.key_windowBackgroundWhite));
+        // [classic] #20: keep the flat white header theme-safe on live theme switches (it has a baked bg).
+        themeDescriptions.add(new ThemeDescription(editTextContainer, ThemeDescription.FLAG_BACKGROUND, null, null, null, null, Theme.key_windowBackgroundWhite));
 
 
 

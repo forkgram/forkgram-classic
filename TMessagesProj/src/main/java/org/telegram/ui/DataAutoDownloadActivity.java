@@ -146,6 +146,7 @@ public class DataAutoDownloadActivity extends BaseFragment {
 
     @Override
     public View createView(Context context) {
+        useClassicSimpleActionBar(true);
         setHasOwnBackground(true);
         simpleActionBar.setBackButtonImage(R.drawable.ic_ab_back);
         if (currentType == 0) {
@@ -155,6 +156,8 @@ public class DataAutoDownloadActivity extends BaseFragment {
         } else if (currentType == 2) {
             simpleActionBar.setTitle(LocaleController.getString(R.string.AutoDownloadOnRoamingData));
         }
+        simpleActionBar.getTitleTextView().setGravity(
+                (LocaleController.isRTL ? Gravity.RIGHT : Gravity.LEFT) | Gravity.CENTER_VERTICAL);
         if (parentLayout != null && parentLayout.isLayersLayout()) {
             simpleActionBar.setOccupyStatusBar(false);
         }
@@ -171,9 +174,11 @@ public class DataAutoDownloadActivity extends BaseFragment {
 
         fragmentView = new FrameLayout(context);
         FrameLayout frameLayout = (FrameLayout) fragmentView;
+        ThemeBind.backgroundColor(frameLayout, Theme.key_windowBackgroundGray, getResourceProvider());
 
         listView = new RecyclerListView(context);
-        listView.setSections();
+        // [classic] #5: flat full-width rows — zero the modern card inset+radius (see ThemeActivity).
+        listView.setSections(0, 0, false);
         listView.setVerticalScrollBarEnabled(false);
         listView.setSectionsDrawBackground(true);
         ((DefaultItemAnimator) listView.getItemAnimator()).setDelayAnimations(false);

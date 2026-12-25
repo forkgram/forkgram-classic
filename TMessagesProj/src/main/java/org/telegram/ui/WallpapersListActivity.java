@@ -477,6 +477,7 @@ public class WallpapersListActivity extends BaseFragment implements Notification
 
     @Override
     public View createView(Context context) {
+        useClassicSimpleActionBar(true);
         colorPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
         colorFramePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
         colorFramePaint.setStrokeWidth(dp(1));
@@ -707,8 +708,10 @@ public class WallpapersListActivity extends BaseFragment implements Notification
         FrameLayout frameLayout = (FrameLayout) fragmentView;
 
         listView = new RecyclerListView(context);
-        listView.setSections();
-        ThemeBind.backgroundColor(listView, Theme.key_windowBackgroundGray, getResourceProvider());
+        // [classic] #5: flat full-width rows — zero the modern card inset+radius (see ThemeActivity).
+        listView.setSections(0, 0, false);
+        listView.setBackgroundColor(getThemedColor(Theme.key_windowBackgroundGray));
+        listView.setClipToPadding(false);
         listView.setHorizontalScrollBarEnabled(false);
         listView.setVerticalScrollBarEnabled(false);
         listView.setItemAnimator(null);

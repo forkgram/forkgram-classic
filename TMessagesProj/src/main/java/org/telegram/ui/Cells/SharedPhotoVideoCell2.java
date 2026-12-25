@@ -671,14 +671,10 @@ public class SharedPhotoVideoCell2 extends FrameLayout implements GridZoomCell {
             imageReceiver.setImageCoords(leftpadding, padding, imageWidth, imageHeight);
             blurImageReceiver.setImageCoords(leftpadding, padding, imageWidth, imageHeight);
         }
-        // the radii as drawn: at a zoom's scale the cell is drawn smaller or larger
-        final float corner = dp(18) / zoomScale, small = dp(1) / zoomScale, checked = dp(8) / zoomScale;
-        imageReceiver.setRoundRadius(
-            (int) lerp(isFirst && isTop ? corner : small, checked, checkBoxProgress),
-            (int) lerp(isLast  && isTop ? corner : small, checked, checkBoxProgress),
-            (int) lerp(small, checked, checkBoxProgress),
-            (int) lerp(small, checked, checkBoxProgress)
-        );
+        // [classic] #60: 11.9.5.0 square media/story thumbnails. The redesign rounded the grid's
+        // outer-top corners (dp18) and every cell (dp1) at rest; classic stays square at rest and
+        // only rounds to dp8 while the checkbox-select animation runs.
+        imageReceiver.setRoundRadius(lerp(0, (int) (dp(8) / zoomScale), checkBoxProgress));
         if (check2) {
             canvas.save();
             if (reorder || reordering) {

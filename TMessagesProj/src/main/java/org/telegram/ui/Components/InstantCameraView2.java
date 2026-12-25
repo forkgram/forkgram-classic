@@ -196,7 +196,7 @@ public final class InstantCameraView2 extends InstantCameraViewBase {
         frontLight = new View(context);
         frontLight.setBackgroundColor(0xFFFFF9ED);
         frontLight.setAlpha(0f);
-        ChatActivityEnterView.vmIslandFlashK = 0f;
+
         addView(frontLight, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT, Gravity.FILL));
         cameraContainer = new CameraContainer(context);
         progressView = new RoundVideoProgressView(context);
@@ -438,7 +438,7 @@ public final class InstantCameraView2 extends InstantCameraViewBase {
         colorProvider = new BlurredBackgroundColorProvider() {
             @Override public int getShadowColor() { return base.getShadowColor(); }
             @Override public int getBackgroundColor() { // on the front light: Night lighter, Day one light grey for all
-                return ColorUtils.blendARGB(ChatActivityEnterView.vmIslandSurface(base.getBackgroundColor(), dark), dark ? ChatActivityEnterView.VM_FLASH_NIGHT : ChatActivityEnterView.VM_FLASH_DAY, frontLight.getAlpha());
+                return ColorUtils.blendARGB(ColorUtils.setAlphaComponent(base.getBackgroundColor(), Math.max(Color.alpha(base.getBackgroundColor()), dark ? 0xE3 : 0xE8)), dark ? 0xE87A828E : 0xF0E9ECF0, frontLight.getAlpha());
             }
             @Override public int getStrokeColorTop() { final int c = base.getStrokeColorTop(); return Color.alpha(c) != 0 ? c : dark ? 0x1FFFFFFF : 0x4DFFFFFF; }
             @Override public int getStrokeColorBottom() { final int c = base.getStrokeColorBottom(); return Color.alpha(c) != 0 ? c : dark ? 0x12FFFFFF : 0x2EFFFFFF; }
@@ -465,7 +465,7 @@ public final class InstantCameraView2 extends InstantCameraViewBase {
     public void setVisibility(int visibility) {
         super.setVisibility(visibility);
         buttonsLayout.setAlpha(0f);
-        ChatActivityEnterView.vmCameraRow = new WeakReference<>(buttonsLayout);
+
         cameraContainer.setAlpha(0f);
         cameraContainer.setScaleX(setVisibilityFromPause ? 1f : 0.1f);
         cameraContainer.setScaleY(setVisibilityFromPause ? 1f : 0.1f);
@@ -1952,7 +1952,7 @@ public final class InstantCameraView2 extends InstantCameraViewBase {
         if (!delegate.getRecordControlsAnchor(anchorLoc)) return false;
         final int lockCx = anchorLoc[0], lockCy = anchorLoc[1];
         getLocationInWindow(anchorLoc);
-        final float buttonCx = lockCx - anchorLoc[0] + dp(ChatActivityEnterView.VM_COLUMN_SHIFT);
+        final float buttonCx = lockCx - anchorLoc[0] + dp(12);
         final float buttonCy = lockCy - anchorLoc[1] + dp(97);
         final float mouthR = dp(20);
         genieMouth.set(buttonCx - mouthR, buttonCy - mouthR, buttonCx + mouthR, buttonCy + mouthR);
@@ -2709,8 +2709,7 @@ public final class InstantCameraView2 extends InstantCameraViewBase {
             final float t = (float) an.getAnimatedValue();
             frontLight.setAlpha(a0 + (alpha - a0) * t);
             progressView.setFlashK(frontLight.getAlpha());
-            ChatActivityEnterView.vmIslandFlashK = frontLight.getAlpha();
-            ChatActivityEnterView.vmOnFlashChanged();
+
             for (int i = 0; i < buttonsLayout.getChildCount(); i++) {
                 final View b = buttonsLayout.getChildAt(i);
                 if (b.getBackground() instanceof BlurredBackgroundDrawable) ((BlurredBackgroundDrawable) b.getBackground()).updateColors();
