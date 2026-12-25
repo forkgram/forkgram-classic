@@ -50,6 +50,7 @@ import org.telegram.messenger.NotificationsController;
 import org.telegram.messenger.SendMessagesHelper;
 import org.telegram.messenger.SharedConfig;
 import org.telegram.messenger.UserConfig;
+import org.telegram.messenger.forkgram.HiddenAccountHelper;
 import org.telegram.messenger.UserObject;
 import org.telegram.messenger.ApplicationLoader;
 import org.telegram.messenger.FileLoader;
@@ -1198,13 +1199,14 @@ public class PopupNotificationActivity extends Activity implements NotificationC
         popupMessages.clear();
         if (isReply) {
             int account = intent != null ? intent.getIntExtra("currentAccount", UserConfig.selectedAccount) : UserConfig.selectedAccount;
-            if (!UserConfig.isValidAccount(account)) {
+            if (!HiddenAccountHelper.isVisibleActivatedAccount(account)) {
+                finish();
                 return;
             }
             popupMessages.addAll(NotificationsController.getInstance(account).popupReplyMessages);
         } else {
             for (int a = 0; a < UserConfig.MAX_ACCOUNT_COUNT; a++) {
-                if (UserConfig.getInstance(a).isClientActivated()) {
+                if (HiddenAccountHelper.isVisibleActivatedAccount(a)) {
                     popupMessages.addAll(NotificationsController.getInstance(a).popupMessages);
                 }
             }
@@ -1474,7 +1476,7 @@ public class PopupNotificationActivity extends Activity implements NotificationC
             if (!isReply) {
                 popupMessages.clear();
                 for (int a = 0; a < UserConfig.MAX_ACCOUNT_COUNT; a++) {
-                    if (UserConfig.getInstance(a).isClientActivated()) {
+                    if (HiddenAccountHelper.isVisibleActivatedAccount(a)) {
                         popupMessages.addAll(NotificationsController.getInstance(a).popupMessages);
                     }
                 }

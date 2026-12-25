@@ -49,6 +49,7 @@ public class DrawerUserCell extends FrameLayout implements NotificationCenter.No
     private final AnimatedEmojiDrawable.SwapAnimatedEmojiDrawable status;
 
     private int accountNumber;
+    private boolean hasOtherVisibleAccounts;
     private final RectF rect = new RectF();
 
     public DrawerUserCell(Context context) {
@@ -139,6 +140,7 @@ public class DrawerUserCell extends FrameLayout implements NotificationCenter.No
 
     public void setAccount(int account) {
         accountNumber = account;
+        hasOtherVisibleAccounts = UserConfig.getVisibleAccountsCount() > 1;
         final TLRPC.User user = UserConfig.getInstance(accountNumber).getCurrentUser();
         if (user == null) {
             return;
@@ -186,7 +188,7 @@ public class DrawerUserCell extends FrameLayout implements NotificationCenter.No
 
     @Override
     protected void onDraw(Canvas canvas) {
-        if (UserConfig.getActivatedAccountsCount() <= 1 || !NotificationsController.getInstance(accountNumber).showBadgeNumber) {
+        if (!hasOtherVisibleAccounts || !NotificationsController.getInstance(accountNumber).showBadgeNumber) {
             textView.setRightPadding(0);
             return;
         }

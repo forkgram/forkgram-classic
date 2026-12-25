@@ -57,7 +57,7 @@ public class HiddenAccountsActivity extends UniversalFragment {
 
         boolean hasPasscode = !SharedConfig.passcodeHash.isEmpty();
         boolean canUseHiddenAccounts = HiddenAccountHelper.canUseHiddenAccounts();
-        boolean hasHiddenAccounts = HiddenAccountHelper.hasAnyHiddenAccounts();
+        boolean unlocked = HiddenAccountHelper.isUnlockedHiddenAccount(currentAccount);
 
         items.add(UItem.asHeader(LocaleController.getString(R.string.HiddenAccountsOptions)));
         items.add(UItem.asCheck(ID_STEALTH_MODE, LocaleController.getString(R.string.HiddenAccountsStealthMode))
@@ -65,7 +65,7 @@ public class HiddenAccountsActivity extends UniversalFragment {
                 .setEnabled(!hasPasscode));
         items.add(UItem.asCheck(ID_SETTINGS_ONLY_WHEN_HIDDEN, LocaleController.getString(R.string.HiddenAccountsOnlyShowWhenSignedInAsHiddenAccount))
                 .setChecked(HiddenAccountHelper.isSettingsVisibleOnlyWhenSignedInAsHiddenAccount())
-                .setEnabled(hasHiddenAccounts));
+                .setEnabled(unlocked));
         if (hasPasscode) {
             items.add(UItem.asShadow(LocaleController.getString(R.string.HiddenAccountsPasscodeModeInfo)));
         } else if (HiddenAccountHelper.isStealthModeEnabled()) {
@@ -79,6 +79,9 @@ public class HiddenAccountsActivity extends UniversalFragment {
         titlePaint.setTextSize(AndroidUtilities.dp(16));
         int titleMaxWidth = AndroidUtilities.displaySize.x - AndroidUtilities.dp(160);
         for (int a = 0; a < UserConfig.MAX_ACCOUNT_COUNT; a++) {
+            if (HiddenAccountHelper.isAccountHidden(a) && !HiddenAccountHelper.isUnlockedHiddenAccount(a)) {
+                continue;
+            }
             TLRPC.User user = UserConfig.getInstance(a).getCurrentUser();
             if (user == null) {
                 continue;
@@ -145,7 +148,7 @@ public class HiddenAccountsActivity extends UniversalFragment {
     }
 
     private void toggleSettingsVisibility() {
-        if (!HiddenAccountHelper.hasAnyHiddenAccounts()) {
+        if (!HiddenAccountHelper.isUnlockedHiddenAccount(currentAccount)) {
             return;
         }
         HiddenAccountHelper.setSettingsVisibleOnlyWhenSignedInAsHiddenAccount(!HiddenAccountHelper.isSettingsVisibleOnlyWhenSignedInAsHiddenAccount());
@@ -299,7 +302,6 @@ public class HiddenAccountsActivity extends UniversalFragment {
                     return;
                 }
                 HiddenAccountHelper.setHiddenAccountCode(account, firstCode);
-                HiddenAccountHelper.clearUnlockedHiddenAccount();
                 alertDialog.dismiss();
                 notifySettingsChanged(account);
                 if (listView != null && listView.adapter != null) {
@@ -336,6 +338,7 @@ public class HiddenAccountsActivity extends UniversalFragment {
     }
 
     private void notifySettingsChanged(int account) {
+        LaunchActivity.refreshDrawerItems();
         ContactsController.getInstance(account).checkAppAccount();
         NotificationsController.getInstance(account).showNotifications();
         MediaDataController.getInstance(UserConfig.selectedAccount).buildShortcuts();

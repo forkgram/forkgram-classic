@@ -440,7 +440,7 @@ public class UserInfoActivity extends UniversalFragment implements NotificationC
             }
             adapter.reorderSectionEnd();
             if (!UserConfig.hasPremiumOnAccounts()) {
-                final int moreAccounts = Math.max(0, UserConfig.getMaxAccountCount() - UserConfig.getActivatedAccountsCount());
+                final int moreAccounts = Math.max(0, UserConfig.getMaxAccountCount() - UserConfig.getVisibleAccountsCount());
                 items.add(UItem.asShadow(
                     TextUtils.concat(
                         moreAccounts > 0 ? LocaleController.formatPluralStringComma("AddAccountInfo1", moreAccounts) + " " : "",
