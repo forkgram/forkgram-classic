@@ -158,7 +158,8 @@ public class TextMessageEnterTransition implements MessageEnterTransitionContain
         CharSequence text = messageView.getMessageObject().messageText;
 
         crossfade = false;
-        aiHandoff = chatActivityEnterView.isAiSendRecent(); // [AI-ALWAYS]
+        // forkgram-classic: the pinned composer has no AI send transition.
+        aiHandoff = false;
         int linesOffset = 0;
         int layoutH = chatActivityEnterView.getEditField().getLayout().getHeight();
         TextPaint textPaint = Theme.chat_msgTextPaint;
@@ -361,10 +362,6 @@ public class TextMessageEnterTransition implements MessageEnterTransitionContain
             drawableFromTop -= dp(46);
         }
 
-        // the input goes back to its one-line height once the text has left: 44 dp, or taller with a row under the field
-        listViewTargetBottomPadding = listView.getPaddingBottom()
-            - (chatActivity.getInputIslandHeightTarget() - chatActivityEnterView.getRestingFieldHeight());
-
         gradientMatrix = new Matrix();
         gradientPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
         gradientPaint.setXfermode(new PorterDuffXfermode(PorterDuff.Mode.DST_IN));
@@ -437,7 +434,6 @@ public class TextMessageEnterTransition implements MessageEnterTransitionContain
     private final RectF messageReplySelectorRect = new RectF();
     private Path replyRoundRect;
     private float[] roundRectRadii;
-    private float listViewTargetBottomPadding;
 
     public void onDraw(Canvas canvas) {
         if (drawBitmaps && !initBitmaps && crossfadeTextBitmap != null && messageView.getTransitionParams().wasDraw) {
@@ -467,7 +463,11 @@ public class TextMessageEnterTransition implements MessageEnterTransitionContain
             messageViewX = messageView.getX() + listView.getX() - container.getX();
             messageViewY = messageView.getTop() + messageView.getPaddingTop() + listView.getTop() - container.getY();
 
-            messageViewY -= (listViewTargetBottomPadding - listView.getPaddingBottom());
+            // [classic] the modern correction compensates the collapsing input island
+            // (islandHeight - dp(44)); classic has no island, so with the stubbed
+            // getInputIslandHeightTarget()==0 it pulled the landing spot 44dp up.
+            // Restore the 11.9.5.0 term: pre-compensate the classic topView/reply panel.
+            messageViewY += enterView.getTopViewHeight();
 
             lastMessageX = messageViewX;
             lastMessageY = messageViewY;

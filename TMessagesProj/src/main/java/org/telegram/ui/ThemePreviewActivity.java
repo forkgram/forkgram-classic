@@ -275,6 +275,12 @@ public class ThemePreviewActivity extends BaseFragment implements DownloadContro
     private HintView animationHint;
     private AnimatorSet motionAnimation;
     private FrameLayout bottomOverlayChat;
+    private int wallpaperNavigationInset = -1;
+
+    private int getWallpaperBottomInset() {
+        return wallpaperNavigationInset >= 0 ? wallpaperNavigationInset
+                : insideBottomSheet() ? AndroidUtilities.navigationBarHeight : 0;
+    }
     private FrameLayout backgroundPlayAnimationView;
     private FrameLayout messagesPlayAnimationView;
     private ImageView backgroundPlayAnimationImageView;
@@ -768,7 +774,7 @@ public class ThemePreviewActivity extends BaseFragment implements DownloadContro
                 FrameLayout.LayoutParams layoutParams = (FrameLayout.LayoutParams) listView2.getLayoutParams();
                 layoutParams.topMargin = actionBarHeight;
                 if (screenType == SCREEN_TYPE_CHANGE_BACKGROUND) {
-                    listView2.setPadding(0, dp(4), 0, dp(12 + 48 + 12 + (!self && dialogId > 0 ? 48 + 10 : 0)) - 12 + (insideBottomSheet() ? AndroidUtilities.navigationBarHeight : 0));
+                    listView2.setPadding(0, dp(4), 0, dp(12 + 48 + 12 + (!self && dialogId > 0 ? 48 + 10 : 0)) - 12 + getWallpaperBottomInset());
                 }
                 listView2.measure(MeasureSpec.makeMeasureSpec(widthSize, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(heightSize - layoutParams.bottomMargin, MeasureSpec.EXACTLY));
 
@@ -786,9 +792,9 @@ public class ThemePreviewActivity extends BaseFragment implements DownloadContro
                 }
 
                 if (bottomOverlayChat != null) {
-                    bottomOverlayChat.setPadding(dp(12), dp(12), dp(12), dp(12) + (insideBottomSheet() ? AndroidUtilities.navigationBarHeight : 0));
+                    bottomOverlayChat.setPadding(dp(12), dp(12), dp(12), dp(12) + getWallpaperBottomInset());
                     layoutParams = (FrameLayout.LayoutParams) bottomOverlayChat.getLayoutParams();
-                    layoutParams.height = dp(12 + 48 + 12 + (!self && dialogId > 0 ? 48 + 10 : 0)) + (insideBottomSheet() ? AndroidUtilities.navigationBarHeight : 0);
+                    layoutParams.height = dp(12 + 48 + 12 + (!self && dialogId > 0 ? 48 + 10 : 0)) + getWallpaperBottomInset();
                     measureChildWithMargins(bottomOverlayChat, widthMeasureSpec, 0, heightMeasureSpec, 0);
                 }
                 if (sheetDrawable != null) {
@@ -799,14 +805,40 @@ public class ThemePreviewActivity extends BaseFragment implements DownloadContro
                         layoutParams = (FrameLayout.LayoutParams) patternLayout[a].getLayoutParams();
                         layoutParams.height = dp(a == 0 ? (screenType == SCREEN_TYPE_CHANGE_BACKGROUND ? 321 : 273) : 316);
                         if (insideBottomSheet()) {
-                            layoutParams.height += AndroidUtilities.navigationBarHeight;
+                            layoutParams.height += getWallpaperBottomInset();
                         }
                         if (a == 0) {
                             layoutParams.height += dp(12) + AndroidUtilities.rectTmp2.top;
                         }
-                        patternLayout[a].setPadding(0, a == 0 ? dp(12) + AndroidUtilities.rectTmp2.top : 0, 0, insideBottomSheet() ? AndroidUtilities.navigationBarHeight : 0);
+                        patternLayout[a].setPadding(0, a == 0 ? dp(12) + AndroidUtilities.rectTmp2.top : 0, 0, insideBottomSheet() ? getWallpaperBottomInset() : 0);
                         measureChildWithMargins(patternLayout[a], widthMeasureSpec, 0, heightMeasureSpec, 0);
                     }
+                }
+            }
+
+            @Override
+            protected void onLayout(boolean changed, int left, int top, int right, int bottom) {
+                super.onLayout(changed, left, top, right, bottom);
+                if (screenType != SCREEN_TYPE_CHANGE_BACKGROUND) {
+                    return;
+                }
+                // Measure the actual navigation bar overlap in both the sheet and a regular
+                // preview. The global navigation bar height may be zero for a sheet.
+                final androidx.core.view.WindowInsetsCompat insets = androidx.core.view.ViewCompat.getRootWindowInsets(this);
+                if (insets == null) {
+                    return;
+                }
+                final int navigationBottom = insets.getInsets(androidx.core.view.WindowInsetsCompat.Type.navigationBars()).bottom;
+                final View root = getRootView();
+                final int[] rootLocation = new int[2];
+                final int[] previewLocation = new int[2];
+                root.getLocationOnScreen(rootLocation);
+                getLocationOnScreen(previewLocation);
+                final int gap = Math.max(0, rootLocation[1] + root.getHeight() - previewLocation[1] - getHeight());
+                final int inset = Math.max(0, navigationBottom - gap);
+                if (wallpaperNavigationInset != inset) {
+                    wallpaperNavigationInset = inset;
+                    post(this::requestLayout);
                 }
             }
 
@@ -1327,7 +1359,7 @@ public class ThemePreviewActivity extends BaseFragment implements DownloadContro
         listView2.setVerticalScrollBarEnabled(true);
         listView2.setOverScrollMode(RecyclerListView.OVER_SCROLL_NEVER);
         if (screenType == SCREEN_TYPE_CHANGE_BACKGROUND) {
-            listView2.setPadding(0, dp(4), 0, dp(12 + 48 + 12 + (!self && dialogId > 0 ? 48 + 10 : 0)) - 12 + (insideBottomSheet() ? AndroidUtilities.navigationBarHeight : 0));
+            listView2.setPadding(0, dp(4), 0, dp(12 + 48 + 12 + (!self && dialogId > 0 ? 48 + 10 : 0)) - 12 + getWallpaperBottomInset());
         } else if (screenType == SCREEN_TYPE_ACCENT_COLOR) {
             listView2.setPadding(0, dp(4), 0, dp(16));
         } else {
@@ -1454,7 +1486,7 @@ public class ThemePreviewActivity extends BaseFragment implements DownloadContro
                     }
                 };
                 bottomOverlayChat.setWillNotDraw(false);
-                bottomOverlayChat.setPadding(dp(12), dp(12), dp(12), dp(12) + (insideBottomSheet() ? AndroidUtilities.navigationBarHeight : 0));
+                bottomOverlayChat.setPadding(dp(12), dp(12), dp(12), dp(12) + getWallpaperBottomInset());
                 page2.addView(bottomOverlayChat, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 0, Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL));
 
                 applyButton1 = new BlurButton(context);
@@ -1885,13 +1917,13 @@ public class ThemePreviewActivity extends BaseFragment implements DownloadContro
                     }
                     layoutParams.height = dp(a == 0 ? (screenType == SCREEN_TYPE_CHANGE_BACKGROUND ? 321 : 273) : 316);
                     if (insideBottomSheet()) {
-                        layoutParams.height += AndroidUtilities.navigationBarHeight;
+                        layoutParams.height += getWallpaperBottomInset();
                     }
                     if (a == 0) {
                         sheetDrawable.getPadding(AndroidUtilities.rectTmp2);
                         layoutParams.height += dp(12) + AndroidUtilities.rectTmp2.top;
                     }
-                    patternLayout[a].setPadding(0, a == 0 ? dp(12) + paddings.top : 0, 0, insideBottomSheet() ? AndroidUtilities.navigationBarHeight : 0);
+                    patternLayout[a].setPadding(0, a == 0 ? dp(12) + paddings.top : 0, 0, insideBottomSheet() ? getWallpaperBottomInset() : 0);
                     page2.addView(patternLayout[a], layoutParams);
 
                     if (a == 1 || screenType == SCREEN_TYPE_CHANGE_BACKGROUND) {
@@ -4078,7 +4110,7 @@ public class ThemePreviewActivity extends BaseFragment implements DownloadContro
                     }
                     colorPicker.hideKeyboard();
                 } else if (screenType == SCREEN_TYPE_CHANGE_BACKGROUND) {
-                    animators.add(ObjectAnimator.ofFloat(listView2, View.TRANSLATION_Y, -patternLayout[num].getMeasuredHeight() + dp(12 + 48 + 12 + (applyButton2 != null ? 48 + 10 : 0)) + (insideBottomSheet() ? AndroidUtilities.navigationBarHeight : 0)));
+                    animators.add(ObjectAnimator.ofFloat(listView2, View.TRANSLATION_Y, -patternLayout[num].getMeasuredHeight() + dp(12 + 48 + 12 + (applyButton2 != null ? 48 + 10 : 0)) + getWallpaperBottomInset()));
                     animators.add(ObjectAnimator.ofFloat(backgroundCheckBoxView[2], View.ALPHA, showMotion ? 1.0f : 0.0f));
                     animators.add(ObjectAnimator.ofFloat(backgroundCheckBoxView[0], View.ALPHA, showMotion ? 0.0f : 1.0f));
 //                    animators.add(ObjectAnimator.ofFloat(backgroundImage, View.ALPHA, 0.0f));
@@ -4144,7 +4176,7 @@ public class ThemePreviewActivity extends BaseFragment implements DownloadContro
                     }
                     colorPicker.hideKeyboard();
                 } else if (screenType == SCREEN_TYPE_CHANGE_BACKGROUND) {
-                    listView2.setTranslationY(-dp(num == 0 ? 343 : 316) + dp(48 + 12 + 12 + (applyButton2 != null ? 10 + 48 : 0)) + (insideBottomSheet() ? AndroidUtilities.navigationBarHeight : 0));
+                    listView2.setTranslationY(-dp(num == 0 ? 343 : 316) + dp(48 + 12 + 12 + (applyButton2 != null ? 10 + 48 : 0)) + getWallpaperBottomInset());
                     backgroundCheckBoxView[2].setAlpha(showMotion ? 1.0f : 0.0f);
                     backgroundCheckBoxView[0].setAlpha(showMotion ? 0.0f : 1.0f);
 //                    backgroundImage.setAlpha(0.0f);
