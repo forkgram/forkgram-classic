@@ -376,11 +376,6 @@ public class ForkSettingsActivity extends BaseFragment {
         return Integer.toString(LinkReplacements.enabledCount());
     }
 
-    private String getHiddenAccountsText() {
-        int hiddenCount = HiddenAccountHelper.getHiddenAccountsCount();
-        return hiddenCount > 0 ? Integer.toString(hiddenCount) : LocaleController.getString(R.string.PasswordOff);
-    }
-
     private String getWebPublishText() {
         String base = WebPublishConfig.base().trim();
         if (base.isEmpty()) {
@@ -602,7 +597,7 @@ public class ForkSettingsActivity extends BaseFragment {
         items.add(UItem.asButtonCheck(ID_DROP_SCREENSHOT_CAPTION, LocaleController.getString(R.string.DropScreenshotCaption), LocaleController.getString(R.string.DropScreenshotCaptionInfo))
             .setChecked(pref("dropScreenshotCaption", true)).setMultiline(true));
         if (HiddenAccountHelper.shouldShowSettingsEntry(currentAccount)) {
-            items.add(UItem.asSettingsCell(ID_HIDDEN_ACCOUNTS, LocaleController.getString(R.string.HiddenAccounts), getHiddenAccountsText()));
+            items.add(UItem.asSettingsCell(ID_HIDDEN_ACCOUNTS, LocaleController.getString(R.string.HiddenAccounts), null));
         }
         items.add(UItem.asSettingsCell(ID_FORK_SETTINGS_LOCK, LocaleController.getString(R.string.ForkSettingsLock), getForkSettingsLockText()));
         items.add(UItem.asShadow(null));

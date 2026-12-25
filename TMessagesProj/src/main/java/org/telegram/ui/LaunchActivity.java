@@ -447,6 +447,15 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
         instance = this;
         ApplicationLoader.postInitApplication();
         AndroidUtilities.checkDisplaySize(this, getResources().getConfiguration());
+        // A previous process may have exited while a hidden account was selected.
+        if (HiddenAccountHelper.isAccountHidden(UserConfig.selectedAccount)
+                && !HiddenAccountHelper.isUnlockedHiddenAccount(UserConfig.selectedAccount)) {
+            int visibleAccount = HiddenAccountHelper.getFallbackVisibleAccount(UserConfig.selectedAccount);
+            if (visibleAccount >= 0) {
+                UserConfig.selectedAccount = visibleAccount;
+                UserConfig.getInstance(0).saveConfig(false);
+            }
+        }
         currentAccount = UserConfig.selectedAccount;
         if (BuildVars.DEBUG_VERSION || BuildVars.DEBUG_PRIVATE_VERSION) {
             registerDebugThemeReceiver();
@@ -7593,7 +7602,11 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
         Browser.unbindCustomTabsService(this);
         ApplicationLoader.mainInterfaceStopped = true;
         if (!isChangingConfigurations() && HiddenAccountHelper.isUnlockedHiddenAccount(currentAccount)) {
+            int visibleAccount = HiddenAccountHelper.getFallbackVisibleAccount(currentAccount);
             HiddenAccountHelper.clearUnlockedHiddenAccount();
+            if (visibleAccount >= 0 && !isFinishing() && instance == this) {
+                switchToAccount(visibleAccount, true);
+            }
         }
         GroupCallPip.updateVisibility(this);
         if (GroupCallActivity.groupCallInstance != null) {
