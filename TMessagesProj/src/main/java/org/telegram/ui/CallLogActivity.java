@@ -581,6 +581,8 @@ public class CallLogActivity extends BaseFragment implements NotificationCenter.
 				final CallCell cell = (CallCell) view;
 				cell.set(row, item.clickCallback);
 				cell.setChecked(item.checked, false);
+				// [classic] #18: restore the row separator between call entries (old flat list look).
+				cell.profileSearchCell.useSeparator = divider;
 			}
 
 			public static UItem of(CallLogRow row, View.OnClickListener onImageClick) {
@@ -727,9 +729,14 @@ public class CallLogActivity extends BaseFragment implements NotificationCenter.
 	public View createView(Context context) {
 		setHasOwnBackground(true);
 		if (!hasMainTabs) {
+			useClassicSimpleActionBar(true);
 			simpleActionBar.setBackButtonDrawable(new BackDrawable(false));
 		}
 		simpleActionBar.setTitle(getString(R.string.Calls));
+		if (!hasMainTabs) {
+			simpleActionBar.getTitleTextView().setGravity(
+				(LocaleController.isRTL ? Gravity.RIGHT : Gravity.LEFT) | Gravity.CENTER_VERTICAL);
+		}
 		simpleActionBar.setActionBarMenuOnItemClick(new ActionBar.ActionBarMenuOnItemClick() {
 			@Override
 			public void onItemClick(int id) {
@@ -762,9 +769,9 @@ public class CallLogActivity extends BaseFragment implements NotificationCenter.
 			.setColors(getThemedColor(Theme.key_text_RedRegular), getThemedColor(Theme.key_text_RedRegular));
 
 		listView = new UniversalRecyclerView(this, this::fillItems, this::onClick, this::onLongClick);
-		listView.setCaptureSectionsDecoratorAllowed(true);
-		listView.setSections();
-		listView.setSectionsDrawBackground(true);
+		ThemeBind.backgroundColor(listView, Theme.key_windowBackgroundGray, resourceProvider);
+		// [classic] #5: flat full-width rows — zero the modern card inset+radius (see ThemeActivity).
+		listView.setSections(0, 0, false);
 		listView.adapter.setApplyBackground(false);
 		contentView = new SizeNotifierFrameLayout(context) {
 			@Override
@@ -781,6 +788,7 @@ public class CallLogActivity extends BaseFragment implements NotificationCenter.
 		};
 
 		fragmentView = contentView;
+		ThemeBind.backgroundColor(contentView, Theme.key_windowBackgroundGray, resourceProvider);
 
 		flickerLoadingView = new FlickerLoadingView(context);
 		flickerLoadingView.setViewType(FlickerLoadingView.CALL_LOG_TYPE);

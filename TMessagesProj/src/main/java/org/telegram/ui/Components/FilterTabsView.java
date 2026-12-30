@@ -930,8 +930,8 @@ public class FilterTabsView extends FrameLayout {
         deletePaint.setStrokeWidth(dp(1.5f));
 
         selectorDrawable = new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT, null);
-        float rad = AndroidUtilities.dpf2(14);
-        selectorDrawable.setCornerRadii(new float[]{rad, rad, rad, rad, rad, rad, rad, rad});
+        float rad = AndroidUtilities.dpf2(3);
+        selectorDrawable.setCornerRadii(new float[]{rad, rad, rad, rad, 0, 0, 0, 0});
         selectorDrawable.setColor(Theme.getColor(tabLineColorKey, resourcesProvider));
 
         setHorizontalScrollBarEnabled(false);
@@ -1162,7 +1162,7 @@ public class FilterTabsView extends FrameLayout {
     }
 
     // "Show All Chats" banner under the tabs, in the same glass pill, while a tab shows only unread chats
-    public static final int TABS_HEIGHT_DP = 36;
+    public static final int TABS_HEIGHT_DP = 44;
     public static final int UNREAD_ONLY_BANNER_HEIGHT_DP = 48;
 
     private UnreadOnlyBanner unreadOnlyBanner;
@@ -1452,6 +1452,8 @@ public class FilterTabsView extends FrameLayout {
         return tabs.get(i);
     }
 
+    // [classic] #79: a tab's list position differs from its id (== filter index) once the "All Chats"
+    // tab is hidden, so callers that have an id must translate it instead of using it as a position.
     public int getTabPositionById(int id) {
         return idToPosition.get(id, -1);
     }
@@ -1654,9 +1656,8 @@ public class FilterTabsView extends FrameLayout {
 
             final float add = additionalTabWidth / 2f;
 
-            final int y = listView.getTop() + listView.getMeasuredHeight() / 2 - dp(14);
-            selectorDrawable.setBounds((int) (indicatorX - dp(TAB_INTERNAL_PADDING) - add), y, (int) (indicatorX + indicatorWidth + dp(TAB_INTERNAL_PADDING) + add), y + dp(28));
-            selectorDrawable.setAlpha(31);
+            selectorDrawable.setBounds((int) indicatorX, listView.getBottom() - AndroidUtilities.dpr(4), (int) (indicatorX + indicatorWidth), listView.getBottom());
+            selectorDrawable.setAlpha(255);
             selectorDrawable.draw(canvas);
             canvas.restore();
         }
@@ -1667,15 +1668,10 @@ public class FilterTabsView extends FrameLayout {
     @Override
     protected void onSizeChanged(int w, int h, int oldw, int oldh) {
         super.onSizeChanged(w, h, oldw, oldh);
-        clipPath.rewind();
-        clipPath.addRoundRect(dp(9), dp(9), w - dp(9), h - dp(9),
-            dp(16), dp(16), Path.Direction.CW);
     }
 
     @Override
     protected void dispatchDraw(@NonNull Canvas canvas) {
-        canvas.save();
-        canvas.clipPath(clipPath);
         super.dispatchDraw(canvas);
         if (unreadOnlyBannerProgress > 0 && unreadOnlyBanner != null) {
             final int wasAlpha = Theme.dividerPaint.getAlpha();
@@ -1684,7 +1680,6 @@ public class FilterTabsView extends FrameLayout {
             canvas.drawLine(dp(9), y, getMeasuredWidth() - dp(9), y, Theme.dividerPaint);
             Theme.dividerPaint.setAlpha(wasAlpha);
         }
-        canvas.restore();
     }
 
     public void updateColors() {
@@ -1694,6 +1689,10 @@ public class FilterTabsView extends FrameLayout {
         if (unreadOnlyBanner != null) {
             unreadOnlyBanner.updateColors();
         }
+        final int tabLineColor = Theme.getColor(tabLineColorKey, resourcesProvider);
+        selectorDrawable.setColors(new int[]{tabLineColor, tabLineColor});
+        listView.setSelectorDrawableColor(Theme.getColor(selectorColorKey, resourcesProvider));
+        listView.invalidateViews();
         invalidate();
     }
 
@@ -1888,7 +1887,7 @@ public class FilterTabsView extends FrameLayout {
                 invalidated = true;
                 requestLayout();
                 allTabsWidth = 0;
-                final FilterTabsView.Tab defaultTab = findDefaultTab();
+                final FilterTabsView.Tab defaultTab = findDefaultTab(); // [classic] #79: null when the All tab is hidden
                 if (defaultTab != null) {
                     defaultTab.setTitle(LocaleController.getString(R.string.FilterAllChats), null, false);
                 }
@@ -1924,7 +1923,7 @@ public class FilterTabsView extends FrameLayout {
                 adapter.notifyDataSetChanged();
             }
             allTabsWidth = 0;
-            final FilterTabsView.Tab defaultTab = findDefaultTab();
+            final FilterTabsView.Tab defaultTab = findDefaultTab(); // [classic] #79: null when the All tab is hidden
             if (defaultTab != null) {
                 defaultTab.setTitle(LocaleController.getString(R.string.FilterAllChats), null, false);
             }

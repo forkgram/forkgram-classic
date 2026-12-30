@@ -183,6 +183,11 @@ object ForkSettings {
         BoolOption("disableSlideToNextChannel", ForkSettingsActivity.ID_DISABLE_SLIDE_TO_NEXT_CHANNEL, false),
         BoolOption("hideChannelMuteButton", ForkSettingsActivity.ID_HIDE_CHANNEL_MUTE_BUTTON, false),
         BoolOption("formatWithSeconds", ForkSettingsActivity.ID_FORMAT_WITH_SECONDS, false),
+        BoolOption("compactChatCounts", ForkSettingsActivity.ID_COMPACT_CHAT_COUNTS, false),
+        BoolOption("persianChatDates", ForkSettingsActivity.ID_PERSIAN_CHAT_DATES, false),
+        BoolOption("hideChannelSearchButton", ForkSettingsActivity.ID_HIDE_CHANNEL_SEARCH_BUTTON, false),
+        BoolOption("hideForwardedDate", ForkSettingsActivity.ID_HIDE_FORWARDED_DATE, false),
+        BoolOption("disablePhotoCaptionBlur", ForkSettingsActivity.ID_DISABLE_PHOTO_CAPTION_BLUR, false),
         BoolOption("hideAiEditor", ForkSettingsActivity.ID_HIDE_AI_EDITOR, false),
         BoolOption("showQuickEditButton", ForkSettingsActivity.ID_SHOW_QUICK_EDIT_BUTTON, false),
 

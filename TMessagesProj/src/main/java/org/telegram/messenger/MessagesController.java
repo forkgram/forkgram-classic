@@ -5659,8 +5659,10 @@ public class MessagesController extends BaseController implements NotificationCe
             if (cache) {
                 loadingChannelAdmins.delete(chatId);
                 loadChannelAdmins(chatId, false);
-                getNotificationCenter().postNotificationName(NotificationCenter.didLoadChatAdmins, chatId);
             }
+            // [classic] #106: fire on the network path too, so the chat screen rebinds the tag
+            // colors once fresh data lands, not only when the DB cache arrives.
+            getNotificationCenter().postNotificationName(NotificationCenter.didLoadChatAdmins, chatId);
         });
     }
 
@@ -7489,6 +7491,19 @@ public class MessagesController extends BaseController implements NotificationCe
     }
 
     public void deleteMessages(ArrayList<Integer> messages, ArrayList<Long> randoms, TLRPC.EncryptedChat encryptedChat, long dialogId, boolean forAll, int mode, boolean cacheOnly, long taskId, TLObject taskRequest, int topicId, boolean movedToScheduled, int movedToScheduledMessageId) {
+        deleteMessages(messages, randoms, encryptedChat, dialogId, forAll, mode, cacheOnly, taskId, taskRequest, topicId, movedToScheduled, movedToScheduledMessageId, null);
+    }
+
+    // [classic] #161: report the server acknowledgement, not the optimistic local deletion.
+    public void deleteOwnMessagesWithResult(ArrayList<Integer> messages, long dialogId, Consumer<Boolean> completion) {
+        if (messages == null || messages.isEmpty()) {
+            completion.accept(false);
+            return;
+        }
+        deleteMessages(messages, null, null, dialogId, true, 0, false, 0, null, 0, false, 0, completion);
+    }
+
+    private void deleteMessages(ArrayList<Integer> messages, ArrayList<Long> randoms, TLRPC.EncryptedChat encryptedChat, long dialogId, boolean forAll, int mode, boolean cacheOnly, long taskId, TLObject taskRequest, int topicId, boolean movedToScheduled, int movedToScheduledMessageId, Consumer<Boolean> ownDeleteCompletion) {
         final boolean scheduled = mode == ChatActivity.MODE_SCHEDULED;
         final boolean quickReplies = mode == ChatActivity.MODE_QUICK_REPLIES;
         final boolean welcomeMessages = mode == ChatActivity.MODE_WELCOME_MESSAGES;
@@ -7637,12 +7652,16 @@ public class MessagesController extends BaseController implements NotificationCe
             }
 
             getConnectionsManager().sendRequest(req, (response, error) -> {
-                if (error == null) {
+                final boolean acknowledged = error == null && response instanceof TLGen_messages_AffectedMessages;
+                if (acknowledged) {
                     TLGen_messages_AffectedMessages res = (TLGen_messages_AffectedMessages) response;
                     processNewChannelDifferenceParams(res.pts, res.pts_count, channelId);
                 }
                 if (newTaskId != 0) {
                     getMessagesStorage().removePendingTask(newTaskId);
+                }
+                if (ownDeleteCompletion != null) {
+                    ownDeleteCompletion.accept(acknowledged);
                 }
             });
         } else {
@@ -7671,12 +7690,16 @@ public class MessagesController extends BaseController implements NotificationCe
             }
 
             getConnectionsManager().sendRequest(req, (response, error) -> {
-                if (error == null) {
+                final boolean acknowledged = error == null && response instanceof TLGen_messages_AffectedMessages;
+                if (acknowledged) {
                     TLGen_messages_AffectedMessages res = (TLGen_messages_AffectedMessages) response;
                     processNewDifferenceParams(-1, res.pts, -1, res.pts_count);
                 }
                 if (newTaskId != 0) {
                     getMessagesStorage().removePendingTask(newTaskId);
+                }
+                if (ownDeleteCompletion != null) {
+                    ownDeleteCompletion.accept(acknowledged);
                 }
             });
         }
@@ -11133,8 +11156,31 @@ public class MessagesController extends BaseController implements NotificationCe
             if (resetingDialogs) {
                 return;
             }
+            final boolean preloadCache = !dialogsLoaded;
+            if (preloadCache) {
+                loadDialogs(0, 0, 100, true);
+            }
             getUserConfig().setPinnedDialogsLoaded(1, false);
             resetingDialogs = true;
+            Runnable completeReset = () -> {
+                if (resetDialogsPinned == null || resetDialogsAll == null) {
+                    return;
+                }
+                if (!preloadCache) {
+                    resetDialogs(false, seq, newPts, date, qts);
+                    return;
+                }
+                // Process the cached startup page before applying the server snapshot.
+                TLGen_messages_PeerDialogs pinned = resetDialogsPinned;
+                TLGen_messages_Dialogs all = resetDialogsAll;
+                getMessagesStorage().getStorageQueue().postRunnable(() ->
+                    Utilities.stageQueue.postRunnable(() -> {
+                        if (resetingDialogs && resetDialogsPinned == pinned && resetDialogsAll == all) {
+                            resetDialogs(false, seq, newPts, date, qts);
+                        }
+                    })
+                );
+            };
             TLMethod_messages_getPinnedDialogs req = new TLMethod_messages_getPinnedDialogs();
             getConnectionsManager().sendRequest(req, (response, error) -> {
                 if (response != null) {
@@ -11143,7 +11189,7 @@ public class MessagesController extends BaseController implements NotificationCe
                         TLGen_Dialog d = resetDialogsPinned.dialogs.get(a);
                         d.pinned = true;
                     }
-                    resetDialogs(false, seq, newPts, date, qts);
+                    completeReset.run();
                 }
             });
             TLMethod_messages_getDialogs req2 = new TLMethod_messages_getDialogs();
@@ -11153,7 +11199,7 @@ public class MessagesController extends BaseController implements NotificationCe
             getConnectionsManager().sendRequest(req2, (response, error) -> {
                 if (error == null) {
                     resetDialogsAll = (TLGen_messages_Dialogs) response;
-                    resetDialogs(false, seq, newPts, date, qts);
+                    completeReset.run();
                 }
             });
         } else if (resetDialogsPinned != null && resetDialogsAll != null) {
@@ -23636,6 +23682,12 @@ public class MessagesController extends BaseController implements NotificationCe
                         final TLGen_users_SavedMusic_savedMusic r = (TLGen_users_SavedMusic_savedMusic) res;
                         if (totalCount <= 0 && list.size() == 1) {
                             if (list.get(0).getDocument() != null && !messageObjects.isEmpty() && messageObjects.get(0).getDocument() != null && list.get(0).getDocument().id == messageObjects.get(0).getDocument().id) {
+                                TLRPC.Document cachedDoc = list.get(0).getDocument();
+                                TLRPC.Document freshDoc = messageObjects.get(0).getDocument();
+                                if (freshDoc != null) {
+                                    cachedDoc.file_reference = freshDoc.file_reference;
+                                    cachedDoc.access_hash = freshDoc.access_hash;
+                                }
                                 messageObjects.remove(0);
                             } else {
                                 list.clear();

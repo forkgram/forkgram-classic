@@ -64,7 +64,7 @@ public class OsmdroidMapsProvider implements IMapsProvider {
             FileLog.e(e);
         }
         IConfigurationProvider configuration = Configuration.getInstance();
-        configuration.setUserAgentValue("Telegram-FOSS(F-Droid) " + versionName);
+        configuration.setUserAgentValue("ForkgramClassic/" + versionName + " (https://github.com/forkgram/forkgram-classic)");
         configuration.setOsmdroidBasePath(new File(ApplicationLoader.applicationContext.getCacheDir(), "osmdroid"));
         configuration.setOsmdroidTileCache(new File(ApplicationLoader.applicationContext.getCacheDir(), "osmdroid/tiles"));
     }

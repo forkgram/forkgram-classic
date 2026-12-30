@@ -1,0 +1,34 @@
+import org.gradle.api.artifacts.component.ModuleComponentIdentifier
+import org.gradle.api.artifacts.result.UnresolvedDependencyResult
+
+gradle.projectsEvaluated {
+    def app = gradle.rootProject.findProject(':TMessagesProj_App')
+    if (app == null) {
+        return // The init script also runs in Media3's included builds.
+    }
+    app.tasks.register('verifyFossRuntime') {
+        doLast {
+            def graph = app.configurations.getByName('afatReleaseRuntimeClasspath')
+                .incoming.resolutionResult
+            def unresolved = graph.allDependencies.findAll { it instanceof UnresolvedDependencyResult }
+            if (!unresolved.empty) {
+                throw new GradleException("FOSS dependency resolution failed: " +
+                    unresolved.collect { it.attempted.displayName }.unique().sort().join(', '))
+            }
+            def bannedGroups = ['com.google.android.gms', 'com.google.android.play',
+                'com.google.firebase', 'com.google.android.datatransport',
+                'com.google.android.ump', 'com.google.ads.interactivemedia']
+            def forbidden = graph.allComponents.collect { it.id }.findAll { id ->
+                id instanceof ModuleComponentIdentifier && (
+                    bannedGroups.any { id.group == it || id.group.startsWith(it + '.') } ||
+                    (id.group == 'androidx.credentials' && id.module == 'credentials-play-services-auth')
+                )
+            }
+            if (!forbidden.empty) {
+                throw new GradleException("Google Play client dependencies in the FOSS build: " +
+                    forbidden.collect { it.displayName }.sort().join(', '))
+            }
+            println 'FOSS runtime graph contains no Google Play client dependencies.'
+        }
+    }
+}
