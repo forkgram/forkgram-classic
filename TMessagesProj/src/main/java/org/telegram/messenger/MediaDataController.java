@@ -1848,6 +1848,12 @@ public class MediaDataController extends BaseController {
         return false;
     }
 
+    // forkgram-classic: pinned ChatAttachAlert (12.1.1) calls the 1-arg form.
+    @Nullable
+    public static TLGen_AttachMenuBotIcon getAnimatedAttachMenuBotIcon(@NonNull TLGen_AttachMenuBot bot) {
+        return getAnimatedAttachMenuBotIcon(bot, false);
+    }
+
     @Nullable
     public static TLGen_AttachMenuBotIcon getAnimatedAttachMenuBotIcon(@NonNull TLGen_AttachMenuBot bot, boolean selected) {
         for (TLGen_AttachMenuBotIcon icon : bot.icons) {
