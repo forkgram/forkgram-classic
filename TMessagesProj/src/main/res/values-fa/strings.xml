@@ -15,6 +15,8 @@
     <string name="WebPublishTemplate">قالب کلیپ‌بورد (%q = لینک)</string>
     <string name="WebPublishToken">توکن آپلود</string>
     <string name="ForkSectionAppearance">ظاهر</string>
+    <string name="ClassicBlueHeader">نوار عنوان آبی کلاسیک</string>
+    <string name="ClassicBlueHeaderInfo">با پوستهٔ Classic و رنگ تأکیدی پیش‌فرض آن، از نوار عنوان آبی قدیمی و نوار عنوان خاکستری در بایگانی استفاده کنید.</string>
     <string name="ForkSectionMedia">عکس و ویدیو</string>
     <string name="ForkSectionVoice">صدا و ترجمه</string>
     <string name="ForkSectionBots">ربات‌ها و مرورگر</string>
@@ -29,7 +31,7 @@
     <string name="TranslationEngineOfflineInfo">ترجمهٔ آفلاین روی دستگاه شما اجرا می‌شود و به برنامهٔ **Offline Translator** از F-Droid نیاز دارد.</string>
     <string name="DropScreenshotCaptionInfo">وقتی اسکرین‌شات از برنامه‌ای دیگر به اشتراک گذاشته می‌شود، شرح آن حذف شود.</string>
     <string name="HideInAppHintsInfo">بنرهای تبلیغاتی در فهرست چت‌ها و یادآور تولد در چت‌ها پنهان شوند.</string>
-    <string name="HideBottomButtonInfo">دکمهٔ نوار پایین (بی‌صدا، پیوستن) خالی شود و به ضربه روی آن واکنشی داده نشود.</string>
+    <string name="HideBottomButtonInfo">تمام نوار کنش‌هایی را که به جای کادر نوشتن پیام ظاهر می‌شود، از جمله پیوستن و لغو بی‌صدا، پنهان می‌کند. کادر نوشتن پیام تغییر نمی‌کند.</string>
     <string name="OpenArchiveOnPullInfo">با کشیدن فهرست چت‌ها به پایین، پوشهٔ آرشیو باز شود.</string>
     <string name="HideStoriesInArchiveInfo">ردیف استوری‌ها در چت‌های آرشیوشده پنهان شود.</string>
     <string name="DisableThumbsInDialogListInfo">تصاویر بندانگشتی آخرین پیام در فهرست چت‌ها پنهان شوند.</string>
@@ -42,6 +44,7 @@
     <string name="ReplaceForwardInfo">«هدایت» به‌جای انتخاب چت، برگهٔ اشتراک‌گذاری را باز می‌کند.</string>
     <string name="MentionByNameInfo">تکمیل خودکار به‌جای نام کاربری، نام شخص را درج می‌کند.</string>
     <string name="HideSendAsInfo">دکمهٔ نمایهٔ «ارسال به‌عنوان» در کادر پیام پنهان شود.</string>
+    <string name="HideGiftButtonInfo">دکمه‌های هدیه در گفتگوها و کانال‌ها پنهان شوند.</string>
     <string name="DisableLinkPreviewByDefaultInfo">پیام‌های دارای پیوند بدون پیش‌نمایش ارسال شوند.</string>
     <string name="ExternalShareSilentByDefault">هم‌رسانی بی‌صدا به‌صورت پیش‌فرض</string>
     <string name="ExternalShareSilentByDefaultInfo">محتوای هم‌رسانی‌شده از برنامه‌های دیگر به‌صورت پیش‌فرض بدون صدای اعلان فرستاده شود.</string>
@@ -50,7 +53,7 @@
     <string name="HideChannelMuteButton">پنهان کردن دکمه بی‌صدا کردن کانال</string>
     <string name="HideChannelMuteButtonInfo">دکمه قطع و وصل صدا را در پایین کانال‌هایی که عضو آن‌ها هستید پنهان کنید. تنظیمات اعلان همچنان در منوی کانال در دسترس است.</string>
     <string name="FormatWithSecondsInfo">ثانیه‌ها در زمان پیام‌ها و دیگر زمان‌ها نمایش داده شوند.</string>
-    <string name="HideAiEditorInfo">دکمهٔ بازنویسی هوش مصنوعی در کادر پیام و شرح و گزینهٔ بازنویسی با هوش مصنوعی در منوی ارسال پنهان شوند.</string>
+    <string name="HideAiEditorInfo">دکمهٔ بازنویسی هوش مصنوعی در کادر پیام و شرح پنهان شود.</string>
     <string name="ShowQuickEditButton">نمایش دکمهٔ ویرایش سریع</string>
     <string name="ShowQuickEditButtonInfo">کنار پیام‌های قابل‌ویرایش شما یک مداد نمایش می‌دهد.</string>
     <string name="FormattingMenuInfo">برای جابه‌جایی، گزینه را نگه دارید و بکشید. گزینه‌های تیک‌نخورده از منوی انتخاب متن پنهان می‌شوند.</string>
@@ -123,7 +126,7 @@
     <string name="SystemCamera">استفاده از دوربین سیستم برای عکس</string>
     <string name="SystemCameraInfo">فقط در پنجرهٔ پیوست</string>
     <string name="MentionByName">اشاره به کاربر با نام</string>
-    <string name="HideBottomButton">پنهان کردن دکمهٔ پایین</string>
+    <string name="HideBottomButton">پنهان کردن کنش‌های پایین گفتگو</string>
     <string name="OpenArchiveOnPull">باز کردن آرشیو با کشیدن به پایین</string>
     <string name="StickerSize">اندازهٔ استیکر</string>
     <string name="DisableFlipPhotos">غیرفعال کردن تعویض عکس با ضربه</string>
@@ -133,6 +136,7 @@
     <string name="ShowArchivedStickers">نمایش بسته‌های استیکر آرشیوشده</string>
     <string name="ShowArchivedStickersInfo">بسته‌های استیکری که به‌دلیل محدودیت ۲۰۰ بسته‌ای تلگرام آرشیو شده‌اند، در پنل استیکر نمایش داده می‌شوند. بسته‌ها آرشیو می‌مانند و در صورت نیاز بارگذاری می‌شوند.</string>
     <string name="HideSendAs">پنهان کردن دکمهٔ «ارسال به‌عنوان»</string>
+    <string name="HideGiftButton">پنهان کردن دکمهٔ هدیه</string>
     <string name="ShowNotificationContent">نمایش محتوای اعلان‌ها</string>
     <string name="ShowNotificationContentInfo">هنگامی که برنامه قفل است. می‌تواند باعث نشت حریم خصوصی شود.</string>
     <string name="DeleteAllYourMessages">حذف همهٔ پیام‌های شما</string>
@@ -298,10 +302,12 @@
     <string name="PasskeyGoogleManagerInfo">مدیر رمز عبور گوگل پس‌کی‌های این برنامه را نمی‌پذیرد. مدیر رمز عبور دیگری مانند Bitwarden یا KeePassDX را انتخاب کنید.</string>
     <string name="FolderIcon">آیکون پوشه</string>
     <string name="FolderTabsStyle">زبانه‌های پوشه</string>
+    <string name="FolderLabelFontSize">اندازهٔ قلم نام پوشه</string>
+    <string name="FolderCounterFontSize">اندازهٔ قلم شمارندهٔ خوانده‌نشده‌ها</string>
     <string name="FolderTabsStyleText">عنوان‌ها</string>
     <string name="FolderTabsStyleIconText">آیکون‌ها و عنوان‌ها</string>
     <string name="FolderTabsStyleIcon">آیکون‌ها</string>
-    <string name="FolderTabsStyleInfo">انتخاب کنید که پوشه‌ها چگونه در نوار زبانه‌ها نمایش داده شوند. آیکون هر پوشه را در تنظیمات همان پوشه تعیین کنید.</string>
+    <string name="FolderTabsStyleInfo">انتخاب کنید که پوشه‌ها چگونه در نوار زبانه‌ها نمایش داده شوند. آیکون هر پوشه را در تنظیمات همان پوشه تعیین کنید. اندازهٔ قلم‌ها را می‌توانید جداگانه تغییر دهید. برای بازگرداندن اندازهٔ اولیه، مقدار پیش‌فرض را انتخاب کنید.</string>
     <string name="ShareDeleteOriginals">حذف پیام‌های اصلی</string>
     <string name="SendAsSinglePhoto">ارسال به‌صورت یک عکس</string>
 
@@ -376,4 +382,16 @@
     <string name="BluetoothCallControlsInfo">آزمایشی. دستگاه‌های بلوتوث سازگار می‌توانند تماس‌های صوتی ورودی را نمایش دهند، پاسخ دهند یا رد کنند. اطلاعات تماس‌گیرنده به اشتراک گذاشته نمی‌شود.</string>
     <string name="ExternalVoiceTranscriptionConsent">پیام‌های صوتی‌ای را که برای تبدیل به متن انتخاب می‌کنید به %1$s بسپاریم؟ ممکن است آن برنامه صدا را به سروری که در آن تنظیم شده است ارسال کند. گفت‌وگوهای محرمانه همیشه در همین دستگاه باقی می‌مانند.</string>
     <string name="ExternalVoiceTranscriptionSelectAgain">برنامهٔ تبدیل گفتار به متن را در تنظیمات Fork بررسی کنید و دوباره آن را انتخاب کنید.</string>
+    <string name="CompactChatCounts">نمایش کوتاه شمارنده‌های گفتگو</string>
+    <string name="CompactChatCountsInfo">تعداد زیاد اعضا، مشترکان و کاربران ربات‌ها را در سربرگ گفتگو به‌صورت کوتاه نمایش دهید.</string>
+    <string name="PersianChatDates">تاریخ شمسی در گفتگوها</string>
+    <string name="PersianChatDatesInfo">تاریخ‌های هجری شمسی را در جداکننده‌های تاریخ گفتگو نمایش دهید.</string>
+    <string name="HideChannelSearchButton">پنهان کردن دکمهٔ جستجوی کانال</string>
+    <string name="HideChannelSearchButtonInfo">نماد جستجو را در نوار پایین کانال پنهان کنید. جستجو در منو باقی می‌ماند.</string>
+    <string name="HideForwardedDate">پنهان کردن تاریخ اصلی پیام فورواردشده</string>
+    <string name="HideForwardedDateInfo">تاریخ و زمان اصلی را در سربرگ پیام فورواردشده پنهان کنید. زمان پیام باقی می‌ماند.</string>
+    <string name="DisablePhotoCaptionBlur">غیرفعال کردن محوشدگی زیرنویس عکس</string>
+    <string name="DisablePhotoCaptionBlurInfo">برای کادر زیرنویس در ویرایشگر عکس از پس‌زمینهٔ تیره و یکدست استفاده کنید.</string>
+    <string name="OwnMessagesDeletedResult">حذف %1$d پیام شما تأیید شد.</string>
+    <string name="OwnMessagesDeletePartialResult">حذف پیام‌های شما کامل نشد. حذف %1$d پیام تأیید شد.</string>
 </resources>

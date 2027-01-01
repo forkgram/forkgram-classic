@@ -2129,6 +2129,33 @@ public class LocaleController {
         checkLocalizationInternal();
     }
 
+    // [classic] #161: conversation date labels only; never change timestamps or other screens.
+    public static String formatConversationDate(long date) {
+        return formatConversationDate(date, false);
+    }
+
+    public static String formatConversationDate(long date, boolean checkYear) {
+        if (MessagesController.getGlobalMainSettings().getBoolean("persianChatDates", false)) {
+            return org.telegram.messenger.forkgram.ClassicPresentation.persianDate(
+                    date, getInstance().getCurrentLocale());
+        }
+        return formatDateChat(date, checkYear);
+    }
+
+    // [classic] #161: compact chat counts are opt-in and preserve existing screen-reader output.
+    public static String formatCompactChatCount(String key, int count, String fullText) {
+        if (count < 1000 || AndroidUtilities.isAccessibilityScreenReaderEnabled()
+                || !MessagesController.getGlobalMainSettings().getBoolean("compactChatCounts", false)) {
+            return fullText;
+        }
+        Locale locale = getInstance().getCurrentLocale();
+        if (locale == null) locale = Locale.getDefault();
+        String full = formatPluralString(key, count);
+        String digits = String.format(locale, "%d", count);
+        return full.replace(digits,
+                org.telegram.messenger.forkgram.ClassicPresentation.compactCount(count, locale));
+    }
+
     public static String formatDateChat(long date) {
         return formatDateChat(date, false);
     }

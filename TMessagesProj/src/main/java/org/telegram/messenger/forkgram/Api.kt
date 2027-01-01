@@ -49,7 +49,20 @@ object ForkApi {
         channelId: Long,
         finish: (TLGen_messages_ChatFull) -> Unit
     ) {
+        fullChannelWithStatus(currentAccount, channelId) { result ->
+            if (result != null) finish(result)
+        }
+    }
+
+    // [classic] #161: a missing migration lookup must not signal successful completion.
+    @JvmStatic
+    fun fullChannelWithStatus(
+        currentAccount: Int,
+        channelId: Long,
+        finish: (TLGen_messages_ChatFull?) -> Unit
+    ) {
         if (channelId == 0L) {
+            finish(null)
             return
         }
         val accountInstance = AccountInstance.getInstance(currentAccount)
@@ -59,9 +72,7 @@ object ForkApi {
         req.channel = accountInstance.messagesController.getInputChannel(channelId)
 
         api.sendRequest(req) { response: TLObject?, msgErr: TLRPC.TL_error? ->
-            if (response != null) {
-                finish(response as TLGen_messages_ChatFull)
-            }
+            finish(if (msgErr == null) response as? TLGen_messages_ChatFull else null)
         }
     }
 
@@ -72,6 +83,29 @@ object ForkApi {
         from: TLGen_InputPeer,
         step: (ArrayList<TLRPC.Message>) -> Unit,
         finish: () -> Unit
+    ) {
+        searchAllMessagesInternal(currentAccount, peer, from, step, false) { finish() }
+    }
+
+    // [classic] #161: distinguish normal end-of-history from a failed search.
+    @JvmStatic
+    fun searchAllMessagesWithStatus(
+        currentAccount: Int,
+        peer: TLGen_InputPeer,
+        from: TLGen_InputPeer,
+        step: (ArrayList<TLRPC.Message>) -> Unit,
+        finish: (Boolean) -> Unit
+    ) {
+        searchAllMessagesInternal(currentAccount, peer, from, step, true, finish)
+    }
+
+    private fun searchAllMessagesInternal(
+        currentAccount: Int,
+        peer: TLGen_InputPeer,
+        from: TLGen_InputPeer,
+        step: (ArrayList<TLRPC.Message>) -> Unit,
+        strict: Boolean,
+        finish: (Boolean) -> Unit
     ) {
         val api = AccountInstance.getInstance(currentAccount).connectionsManager
 
@@ -89,10 +123,12 @@ object ForkApi {
 
             api.sendRequest(req) { msgResponse: TLObject?, msgErr: TLRPC.TL_error? ->
                 val msgRes = msgResponse as? TLGen_messages_Messages
-                    ?: TLGen_messages_Messages_messagesNotModified()
-
-                if (msgRes.messages.isEmpty()) {
-                    finish()
+                if (strict && (msgErr != null || msgRes == null || msgRes is TLGen_messages_Messages_messagesNotModified)) {
+                    finish(false)
+                    return@sendRequest
+                }
+                if (msgRes == null || msgRes.messages.isEmpty()) {
+                    finish(true)
                     return@sendRequest
                 }
 
@@ -100,6 +136,10 @@ object ForkApi {
                 for (message in msgRes.messages) {
                     found.add(message)
                     newOffsetId = min(newOffsetId, message.id)
+                }
+                if (strict && (newOffsetId <= 0 || offsetId != 0 && newOffsetId >= offsetId)) {
+                    finish(false)
+                    return@sendRequest
                 }
                 step(found)
                 found.clear()

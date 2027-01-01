@@ -479,10 +479,10 @@ public class ChatActionCell extends BaseCell implements NotificationCenter.Notif
             if (date == 0x7ffffffe) {
                 newText = getString("MessageScheduledUntilOnline", R.string.MessageScheduledUntilOnline);
             } else {
-                newText = formatString("MessageScheduledOn", R.string.MessageScheduledOn, LocaleController.formatDateChat(date));
+                newText = formatString("MessageScheduledOn", R.string.MessageScheduledOn, LocaleController.formatConversationDate(date));
             }
         } else {
-            newText = LocaleController.formatDateChat(date);
+            newText = LocaleController.formatConversationDate(date);
         }
         customDate = date;
         if (customText != null && TextUtils.equals(newText, customText)) {
