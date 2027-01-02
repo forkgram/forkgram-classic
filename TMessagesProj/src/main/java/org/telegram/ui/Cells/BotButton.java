@@ -215,7 +215,15 @@ public class BotButton {
             titleX += iconWithMarginPx;
         }
         title.ellipsize(Math.max(1, rect.width() - dp(15) - iconWithMarginPx));
-        title.draw(canvas, titleX, rect.centerY(), isLocked ? 0.5f: 1f);
+        if (compact && (resourcesProvider != null ? resourcesProvider.isDark() : Theme.isCurrentThemeDark())) {
+            // [classic] #167: legacy dark themes can still supply a black regular-chat paint.
+            final int previousColor = title.paint.getColor(), previousLinkColor = title.paint.linkColor;
+            title.draw(canvas, titleX, rect.centerY(), Theme.getColor(Theme.key_chat_compact_botButtonText, resourcesProvider), isLocked ? 0.5f : 1f);
+            title.paint.setColor(previousColor);
+            title.paint.linkColor = previousLinkColor;
+        } else {
+            title.draw(canvas, titleX, rect.centerY(), isLocked ? 0.5f : 1f);
+        }
         canvas.restore();
 
         final TL_keyboard.TL_inlineButtonTypeUrl buttonTypeUrl = TLKeyboardHelper.getType(button, TL_keyboard.TL_inlineButtonTypeUrl.class);

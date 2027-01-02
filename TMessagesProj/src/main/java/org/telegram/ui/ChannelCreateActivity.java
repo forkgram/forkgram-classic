@@ -312,6 +312,11 @@ public class ChannelCreateActivity extends BaseFragment implements NotificationC
         return true;
     }
 
+    @Override
+    protected boolean useFadeDrawableForActionBar() {
+        return currentStep != 0;
+    }
+
     @Nullable
     @Override
     protected SectionsScrollView getScrollViewForSimpleGlass() {
@@ -400,6 +405,9 @@ public class ChannelCreateActivity extends BaseFragment implements NotificationC
         }
 
         setHasOwnBackground(true);
+        if (currentStep == 0) {
+            useClassicSimpleActionBar(true);
+        }
         simpleActionBar.setBackButtonImage(R.drawable.ic_ab_back);
         simpleActionBar.setActionBarMenuOnItemClick(new ActionBar.ActionBarMenuOnItemClick() {
             @Override
@@ -415,18 +423,25 @@ public class ChannelCreateActivity extends BaseFragment implements NotificationC
                 }
             }
         });
-        doneButton = simpleActionBar.createDoneButton(done_button, LocaleController.getString(currentStep == 0 ? R.string.Create : onFinishListener == null ? R.string.Next : R.string.Done));
+        doneButton = simpleActionBar.createDoneButton(done_button,
+                LocaleController.getString(currentStep == 0 ? R.string.Create : onFinishListener == null ? R.string.Next : R.string.Done),
+                currentStep == 0 ? SimpleActionBarDoneButton.Style.CLASSIC : null,
+                currentStep == 0 ? SimpleActionBarDoneButton.Shape.ICON : null);
 
         linearLayout = new SectionsScrollView.SectionsLinearLayout(context);
         linearLayout.setOrientation(LinearLayout.VERTICAL);
         scrollView = new SectionsScrollView(context, linearLayout, resourceProvider, false);
         scrollView.setFillViewport(true);
         scrollView.setDrawBackground(true);
+        if (currentStep == 0) {
+            scrollView.setClassicFlat();
+        }
         scrollView.setOverScrollMode(View.OVER_SCROLL_ALWAYS);
         scrollView.addView(linearLayout, new ScrollView.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
         if (currentStep == 0) {
             simpleActionBar.setTitle(LocaleController.getString(R.string.NewChannel));
+            simpleActionBar.getTitleTextView().setGravity((LocaleController.isRTL ? Gravity.RIGHT : Gravity.LEFT) | Gravity.CENTER_VERTICAL);
 
             SizeNotifierFrameLayout sizeNotifierFrameLayout = new SizeNotifierFrameLayout(context) {
 
@@ -698,7 +713,7 @@ public class ChannelCreateActivity extends BaseFragment implements NotificationC
             });
             frameLayout.addView(nameTextView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.CENTER_VERTICAL, LocaleController.isRTL ? 5 : 96, 0, LocaleController.isRTL ? 96 : 5, 0));
 
-            linearLayout.addView(new ShadowSectionCell(context), LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
+            linearLayout.addView(new View(context), LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 12));
 
             // the description section: its bounds are the container's, the field keeps its margins inside
             FrameLayout descriptionContainer = new FrameLayout(context);
@@ -708,7 +723,7 @@ public class ChannelCreateActivity extends BaseFragment implements NotificationC
             descriptionTextView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 16);
             ThemeBind.hintTextColor(descriptionTextView, Theme.key_windowBackgroundWhiteHintText);
             ThemeBind.textColor(descriptionTextView, Theme.key_windowBackgroundWhiteBlackText);
-            descriptionTextView.setBackgroundDrawable(null);
+            descriptionTextView.setBackground(Theme.createEditTextDrawable(context, getThemedColor(Theme.key_windowBackgroundWhiteInputField), getThemedColor(Theme.key_windowBackgroundWhiteInputFieldActivated)));
             descriptionTextView.setPadding(0, 0, 0, AndroidUtilities.dp(6));
             descriptionTextView.setGravity(LocaleController.isRTL ? Gravity.RIGHT : Gravity.LEFT);
             descriptionTextView.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES | InputType.TYPE_TEXT_FLAG_MULTI_LINE | InputType.TYPE_TEXT_FLAG_AUTO_CORRECT);

@@ -242,9 +242,12 @@ public class FragmentSearchField extends FrameLayout implements FactorAnimator.T
     }
 
     private void checkUi_editTextPaddings() {
+        // [classic] #36: flush-left at dp(16) with no icon gutter in flat mode (classic placeholder inset).
+        final int baseStart = isClassicFlat && !classicFlatKeepsSearchIcon ? dp(16) : dp(48);
+        final int baseEnd = isClassicFlat ? dp(16) : dp(48);
         final int filtersWidth = (int) animatorSearchFiltersWidth.getFactor() + dp(6); //searchFilterLayout.getWidth();
-        final int pStart = Math.max(filtersWidth, dp(48));
-        final int pEnd = dp(48) + additionalIconsLayout.getMeasuredWidth();
+        final int pStart = Math.max(filtersWidth, baseStart);
+        final int pEnd = baseEnd + additionalIconsLayout.getMeasuredWidth();
 
         final int pLeft = LocaleController.isRTL ? pEnd : pStart;
         final int pRight = LocaleController.isRTL ? pStart : pEnd;
@@ -272,18 +275,55 @@ public class FragmentSearchField extends FrameLayout implements FactorAnimator.T
         updateColors();
     }
 
+    // [classic] #36: flat classic search field — restore the pre-12.0 inline look used on
+    // Contacts / New Message / New Secret Chat / New Group: no rounded "pill" background, no
+    // leading magnifier icon, placeholder flush-left at dp(16). Opt-in so DialogsActivity (which
+    // keeps the redesign pill + blurred glass) is unaffected.
+    public boolean isClassicFlat;
+    // [classic] the attach-menu pickers were flat in 11.9.5.0 too, but they KEPT the leading
+    // magnifier (ChatAttachAlert's own SearchField draws one), unlike the full-screen fields of #36 --
+    // hence the flag instead of always hiding the icon.
+    public boolean classicFlatKeepsSearchIcon;
+    private boolean classicHeaderColors;
+
+    // [classic] #167: the group participant search shares the blue header palette.
+    public void setClassicHeaderColors() {
+        classicHeaderColors = true;
+        updateColors();
+    }
+
+    public void setClassicFlat() {
+        setClassicFlat(false);
+    }
+
+    public void setClassicFlat(boolean keepSearchIcon) {
+        isClassicFlat = true;
+        classicFlatKeepsSearchIcon = keepSearchIcon;
+        setPadding(0, 0, 0, 0);
+        if (!keepSearchIcon) {
+            searchIcon.setVisibility(GONE);
+            animatorSearchIconVisible.setValue(false, false);
+        }
+        checkUi_editTextPaddings();
+        updateColors();
+    }
+
     @Override
     public void updateColors() {
         final boolean isDark = resourcesProvider != null ? resourcesProvider.isDark() : Theme.isCurrentThemeDark();
-        bg = isSectionBackground ?
+        bg = isClassicFlat ? null : isSectionBackground ? // [classic] #36: no pill background in flat mode
             Theme.createRoundRectDrawableShadowed(dp(20), getThemedColor(Theme.key_windowBackgroundWhite)) :
             Theme.createRoundRectDrawable(dp(20), isWhiteBackground ? getThemedColor(Theme.key_windowBackgroundWhite) : getThemedColor(Theme.key_windowBackgroundWhiteBlackText, isDark ? 0.07f : 0.05f));
-        searchIcon.setColorFilter(getThemedColor(Theme.key_windowBackgroundWhiteBlackText, 0.6f), PorterDuff.Mode.MULTIPLY);
-        closeIcon.setColorFilter(getThemedColor(Theme.key_windowBackgroundWhiteBlackText, 0.6f), PorterDuff.Mode.MULTIPLY);
-        closeIcon.setBackground(Theme.createSelectorDrawable(getThemedColor(Theme.key_listSelector), 1, dp(17)));
-        editText.setHintTextColor(getThemedColor(Theme.key_windowBackgroundWhiteBlackText, 0.5f));
-        editText.setTextColor(getThemedColor(Theme.key_windowBackgroundWhiteBlackText));
-        editText.setCursorColor(getThemedColor(Theme.key_groupcreate_cursor));
+        final boolean onBlueHeader = classicHeaderColors && Theme.isClassicBlueHeaderEnabled();
+        final int textColor = getThemedColor(onBlueHeader ? Theme.key_actionBarDefaultSearch : Theme.key_windowBackgroundWhiteBlackText);
+        final int iconColor = onBlueHeader ? getThemedColor(Theme.key_actionBarDefaultIcon) : getThemedColor(Theme.key_windowBackgroundWhiteBlackText, 0.6f);
+        final int selector = getThemedColor(onBlueHeader ? Theme.key_actionBarDefaultSelector : Theme.key_listSelector);
+        searchIcon.setColorFilter(iconColor, PorterDuff.Mode.MULTIPLY);
+        closeIcon.setColorFilter(iconColor, PorterDuff.Mode.MULTIPLY);
+        closeIcon.setBackground(Theme.createSelectorDrawable(selector, 1, dp(17)));
+        editText.setHintTextColor(onBlueHeader ? getThemedColor(Theme.key_actionBarDefaultSubtitle) : getThemedColor(Theme.key_windowBackgroundWhiteBlackText, 0.5f));
+        editText.setTextColor(textColor);
+        editText.setCursorColor(onBlueHeader ? textColor : getThemedColor(Theme.key_groupcreate_cursor));
         if (blurredBackgroundDrawable != null) {
             blurredBackgroundDrawable.updateColors();
         }
@@ -293,9 +333,9 @@ public class FragmentSearchField extends FrameLayout implements FactorAnimator.T
             if (view instanceof ActionBarMenuItem) {
                 final ActionBarMenuItem item = (ActionBarMenuItem) view;
                 if (item.getIconView() != null) {
-                    item.getIconView().setColorFilter(getThemedColor(Theme.key_windowBackgroundWhiteBlackText, 0.6f), PorterDuff.Mode.MULTIPLY);
+                    item.getIconView().setColorFilter(iconColor, PorterDuff.Mode.MULTIPLY);
                 }
-                view.setBackground(Theme.createSelectorDrawable(getThemedColor(Theme.key_listSelector), 1, dp(17)));
+                view.setBackground(Theme.createSelectorDrawable(selector, 1, dp(17)));
             }
         }
 
@@ -356,7 +396,9 @@ public class FragmentSearchField extends FrameLayout implements FactorAnimator.T
             FragmentFloatingButton.setAnimatedVisibility(closeIcon, factor);
             closeIcon.setRotation((1 - factor) * 90);
         } else if (id == ANIMATOR_ID_SEARCH_ICON_VISIBLE) {
-            FragmentFloatingButton.setAnimatedVisibility(searchIcon, factor);
+            if (!isClassicFlat) { // [classic] #36: leading icon stays GONE in flat mode
+                FragmentFloatingButton.setAnimatedVisibility(searchIcon, factor);
+            }
         } else if (id == ANIMATOR_ID_SEARCH_FILTERS_WIDTH) {
             checkUi_editTextPaddings();
         }
@@ -438,7 +480,9 @@ public class FragmentSearchField extends FrameLayout implements FactorAnimator.T
     private void onFiltersChanged() {
         final boolean visible = !currentSearchFilters.isEmpty();
 
-        animatorSearchIconVisible.setValue(!visible, true);
+        if (!isClassicFlat) { // [classic] #36: keep the leading icon hidden in flat mode
+            animatorSearchIconVisible.setValue(!visible, true);
+        }
 
 
         ArrayList<FiltersView.MediaFilterData> localFilters = new ArrayList<>(currentSearchFilters);

@@ -199,6 +199,8 @@ public class WebBrowserSettings extends UniversalFragment implements Notificatio
     @Override
     public View createView(Context context) {
         setHasOwnBackground(true);
+        // [classic] #167: reserve the solid header above the flat settings list.
+        useClassicSimpleActionBar(true);
 
 //        if (parentLayout != null && parentLayout.isSheet()) {
 //            actionBar.setBackgroundColor(getThemedColor(Theme.key_windowBackgroundWhite));
@@ -224,15 +226,21 @@ public class WebBrowserSettings extends UniversalFragment implements Notificatio
         };
 
         fragmentView = super.createView(context);
+        ThemeBind.backgroundColor(fragmentView, Theme.key_windowBackgroundGray, getResourceProvider());
 
-        listView.setSections();
-        listView.setSectionsDrawBackground(true);
+        // [classic] #5: flat full-width rows — zero the modern card inset+radius (see ThemeActivity).
+        listView.setSections(0, 0, false);
 
         // ((ViewGroup) fragmentView).addView(actionBar, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.TOP));
         // listView.setPadding(0, AndroidUtilities.statusBarHeight + ActionBar.getCurrentActionBarHeight(), 0, 0);
         // actionBar.setAddToContainer(false);
 
         return fragmentView;
+    }
+
+    @Override
+    protected boolean useFadeDrawableForActionBar() {
+        return false;
     }
 
     @Override

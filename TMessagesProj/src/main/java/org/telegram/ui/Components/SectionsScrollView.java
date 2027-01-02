@@ -52,6 +52,7 @@ public class SectionsScrollView extends ScrollView implements IBlur3Capture {
     private int bitmapSize;
     private int bitmapBackgroundColor;
     private boolean drawBackground;
+    private boolean classicFlat;
     private float[] sections = new float[SECTION_VALUES_COUNT * 16];
     private int sectionsCount;
     private float[] opaqueIntervals = new float[32];
@@ -88,6 +89,12 @@ public class SectionsScrollView extends ScrollView implements IBlur3Capture {
 
         contentView.setPadding(dp(12), dp(enableTopPadding ? 12 : 4), dp(12), dp(12));
 
+    }
+
+    public void setClassicFlat() {
+        classicFlat = true;
+        contentView.setPadding(0, 0, 0, 0);
+        invalidate();
     }
 
     public boolean isDrawBackground() {
@@ -413,6 +420,11 @@ public class SectionsScrollView extends ScrollView implements IBlur3Capture {
 
     @Override
     protected void dispatchDraw(@NonNull Canvas canvas) {
+        if (classicFlat) {
+            canvas.drawColor(Theme.getColor(Theme.key_windowBackgroundWhite, resourcesProvider));
+            super.dispatchDraw(canvas);
+            return;
+        }
         updateColors();
         collectSections();
         if (drawBackground) {

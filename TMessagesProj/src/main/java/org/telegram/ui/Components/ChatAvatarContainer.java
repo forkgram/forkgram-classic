@@ -947,6 +947,17 @@ public class ChatAvatarContainer extends FrameLayout implements FactorAnimator.T
         return botVerificationDrawable;
     }
 
+    // forkgram-classic: 12.9 removed this 12.8 helper; the design-pinned ChatActivity
+    // (12.1.1 baseline, re-shimmed on 12.8) still calls it. Restored from 12.8.5.
+    public void setTitleExpand(boolean titleExpand) {
+        int newRightPadding = titleExpand ? dp(10) : 0;
+        if (titleTextView.getPaddingRight() != newRightPadding) {
+            titleTextView.setPadding(0, dp(6), newRightPadding, dp(12));
+            requestLayout();
+            invalidate();
+        }
+    }
+
     public void setTitle(CharSequence value) {
         setTitle(value, false, false, false, false, null, false);
     }
@@ -1057,6 +1068,13 @@ public class ChatAvatarContainer extends FrameLayout implements FactorAnimator.T
         }
     }
 
+    // [classic] The blue header uses light status text, including typing animations.
+    private int getHeaderStatusColorKey() {
+        return Theme.isClassicBlueHeaderEnabled()
+                && getThemedColor(Theme.key_actionBarDefault) == 0xff527da3
+                ? Theme.key_actionBarDefaultTitle : Theme.key_chat_status;
+    }
+
     private void setTypingAnimation(boolean start) {
         if (subtitleTextView == null) return;
         if (start) {
@@ -1065,11 +1083,11 @@ public class ChatAvatarContainer extends FrameLayout implements FactorAnimator.T
                 if (statusDrawables[type] == null) return;
                 if (type == 5) {
                     subtitleTextView.replaceTextWithDrawable(statusDrawables[type], "**oo**");
-                    statusDrawables[type].setColor(getThemedColor(Theme.key_chat_status));
+                    statusDrawables[type].setColor(getThemedColor(getHeaderStatusColorKey()));
                     subtitleTextView.setLeftDrawable(null);
                 } else {
                     subtitleTextView.replaceTextWithDrawable(null, null);
-                    statusDrawables[type].setColor(getThemedColor(Theme.key_chat_status));
+                    statusDrawables[type].setColor(getThemedColor(getHeaderStatusColorKey()));
                     subtitleTextView.setLeftDrawable(statusDrawables[type]);
                 }
                 currentTypingDrawable = statusDrawables[type];
@@ -1254,7 +1272,8 @@ public class ChatAvatarContainer extends FrameLayout implements FactorAnimator.T
                 } else if (MessagesController.isSupportUser(user)) {
                     newStatus = getString(R.string.SupportStatus);
                 } else if (user.bot && user.bot_active_users != 0) {
-                    newStatus = LocaleController.formatPluralStringComma("BotUsers", user.bot_active_users, ',');
+                    newStatus = LocaleController.formatCompactChatCount("BotUsers", user.bot_active_users,
+                            LocaleController.formatPluralStringComma("BotUsers", user.bot_active_users, ','));
                 } else if (user.bot) {
                     newStatus = UserObject.getBotStatus(user);
                 } else {
@@ -1302,7 +1321,7 @@ public class ChatAvatarContainer extends FrameLayout implements FactorAnimator.T
             useOnlineColor = true;
             setTypingAnimation(true);
         }
-        lastSubtitleColorKey = useOnlineColor ? Theme.key_chat_status : Theme.key_actionBarDefaultSubtitle;
+        lastSubtitleColorKey = useOnlineColor ? getHeaderStatusColorKey() : Theme.key_actionBarDefaultSubtitle;
         if (lastSubtitle == null) {
             if (subtitleTextView != null) {
                 subtitleTextView.setText(newSubtitle);
@@ -1333,9 +1352,9 @@ public class ChatAvatarContainer extends FrameLayout implements FactorAnimator.T
             if (info != null && info.participants_count != 0) {
                 if (chat.megagroup) {
                     if (onlineCount > 1) {
-                        newSubtitle = String.format("%s, %s", LocaleController.formatPluralString("Members", info.participants_count), LocaleController.formatPluralString("OnlineCount", Math.min(onlineCount, info.participants_count)));
+                        newSubtitle = String.format("%s, %s", LocaleController.formatCompactChatCount("Members", info.participants_count, LocaleController.formatPluralString("Members", info.participants_count)), LocaleController.formatCompactChatCount("OnlineCount", Math.min(onlineCount, info.participants_count), LocaleController.formatPluralString("OnlineCount", Math.min(onlineCount, info.participants_count))));
                     } else {
-                        newSubtitle = LocaleController.formatPluralString("Members", info.participants_count);
+                        newSubtitle = LocaleController.formatCompactChatCount("Members", info.participants_count, LocaleController.formatPluralString("Members", info.participants_count));
                     }
                 } else {
                     int[] result = new int[1];
@@ -1345,6 +1364,7 @@ public class ChatAvatarContainer extends FrameLayout implements FactorAnimator.T
                         newSubtitle = LocaleController.formatPluralString("Members", result[0]).replace(String.format("%d", result[0]), shortNumber);
                     } else {
                         newSubtitle = LocaleController.formatPluralString("Subscribers", result[0]).replace(String.format("%d", result[0]), shortNumber);
+                        newSubtitle = LocaleController.formatCompactChatCount("Subscribers", info.participants_count, newSubtitle.toString());
                     }
                 }
             } else {
@@ -1379,9 +1399,9 @@ public class ChatAvatarContainer extends FrameLayout implements FactorAnimator.T
                     count = info.participants.participants.size();
                 }
                 if (onlineCount > 1 && count != 0) {
-                    newSubtitle = String.format("%s, %s", LocaleController.formatPluralString("Members", count), LocaleController.formatPluralString("OnlineCount", onlineCount));
+                    newSubtitle = String.format("%s, %s", LocaleController.formatCompactChatCount("Members", count, LocaleController.formatPluralString("Members", count)), LocaleController.formatCompactChatCount("OnlineCount", onlineCount, LocaleController.formatPluralString("OnlineCount", onlineCount)));
                 } else {
-                    newSubtitle = LocaleController.formatPluralString("Members", count);
+                    newSubtitle = LocaleController.formatCompactChatCount("Members", count, LocaleController.formatPluralString("Members", count));
                 }
             }
         }
@@ -1720,8 +1740,23 @@ public class ChatAvatarContainer extends FrameLayout implements FactorAnimator.T
     /** also called on every theme update (Theme.Colorable) */
     @Override
     public void updateColors() {
+        if (lastSubtitleColorKey == Theme.key_chat_status || lastSubtitleColorKey == Theme.key_actionBarDefaultTitle) {
+            int key = getHeaderStatusColorKey();
+            if (key != lastSubtitleColorKey) {
+                lastSubtitleColorKey = key;
+                if (lastSubtitle == null && overrideSubtitleColor == null) {
+                    if (subtitleTextView != null) {
+                        ThemeBind.textColor(subtitleTextView, key, resourcesProvider);
+                        subtitleTextView.setTag(key);
+                    } else if (animatedSubtitleTextView != null) {
+                        ThemeBind.textColor(animatedSubtitleTextView, key, resourcesProvider);
+                        animatedSubtitleTextView.setTag(key);
+                    }
+                }
+            }
+        }
         if (currentTypingDrawable != null) {
-            currentTypingDrawable.setColor(getThemedColor(Theme.key_chat_status));
+            currentTypingDrawable.setColor(getThemedColor(getHeaderStatusColorKey()));
         }
         if (emojiStatusDefaultDrawable != null) {
             emojiStatusDefaultDrawable.setColorFilter(verifiedBackgroundFilter());

@@ -37,7 +37,9 @@ public class SimpleActionBarDoneButton extends View implements FactorAnimator.Ta
         /** White glass, shown only while active. */
         GLASS,
         /** Filled accent color, always shown; an inactive button mixes the accent with the background. */
-        ACCENT
+        ACCENT,
+        /** Flat, always visible check on an opaque Classic header. */
+        CLASSIC
     }
 
     public enum Shape {
@@ -171,7 +173,7 @@ public class SimpleActionBarDoneButton extends View implements FactorAnimator.Ta
         if (loadingAnimator.getValue() || !shownAnimator.getValue()) {
             return;
         }
-        if (activeAnimator.getValue()) {
+        if (activeAnimator.getValue() || style == Style.CLASSIC) {
             parentBar.onItemClick(id);
         } else if (style == Style.ACCENT) {
             AndroidUtilities.shakeViewSpring(this, 4);
@@ -180,11 +182,11 @@ public class SimpleActionBarDoneButton extends View implements FactorAnimator.Ta
 
     /** How much the button is shown: an accent button is always there, a glass one only while active. */
     float getVisibleFactor() {
-        return shownAnimator.getFloatValue() * (style == Style.ACCENT ? 1f : activeAnimator.getFloatValue());
+        return shownAnimator.getFloatValue() * (style == Style.GLASS ? activeAnimator.getFloatValue() : 1f);
     }
 
     float getTargetVisibleFactor() {
-        return shownAnimator.getValue() && (style == Style.ACCENT || activeAnimator.getValue()) ? 1f : 0f;
+        return shownAnimator.getValue() && (style != Style.GLASS || activeAnimator.getValue()) ? 1f : 0f;
     }
 
     boolean drawsGlass() {

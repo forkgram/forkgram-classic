@@ -25,6 +25,7 @@ import android.view.View;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import androidx.core.graphics.ColorUtils;
 
 import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.FileLoader;
@@ -140,6 +141,11 @@ public class ProfileMusicView extends View {
     }
 
     private void checkTextColor() {
+        if (staticMode) {
+            updateStaticPalette();
+            invalidate();
+            return;
+        }
         final boolean useBlackText = parentExpanded < 0.8f && isButtonColorLight();
         textColor = useBlackText ? Color.BLACK : Color.WHITE;
         icon.setColorFilter(useBlackText ? filterColorBlack : filterColorWhite);
@@ -253,14 +259,56 @@ public class ProfileMusicView extends View {
         invalidate();
     }
 
+    // forkgram-classic: classic restores a flat profile header, so this is a plain list row
+    // (musicRow), not an overlay tied to the avatar-expand animation. updatePosition() is
+    // never called there, leaving currentHeight at 0 and the draw/touch code gated behind
+    // alpha<=0. Static mode renders the pill full size, makes it tappable, and skips the
+    // avatar frosted-glass sample, which a row that scrolls with the list would misalign.
+    private boolean staticMode;
+    private boolean staticPaletteInitialized;
+
+    public void setStaticMode(boolean value) {
+        if (staticMode != value) {
+            staticMode = value;
+            staticPaletteInitialized = false;
+            if (!staticMode) {
+                backgroundPaint.setColor(buttonColor);
+                checkTextColor();
+            }
+            invalidate();
+        }
+    }
+
+    private void updateStaticPalette() {
+        final int foreground = Theme.getColor(Theme.key_windowBackgroundWhiteBlackText, resourcesProvider);
+        final int surface = Theme.getColor(Theme.key_windowBackgroundWhite, resourcesProvider);
+        backgroundPaint.setColor(ColorUtils.blendARGB(surface, foreground, 0.12f));
+        if (!staticPaletteInitialized || textColor != foreground) {
+            staticPaletteInitialized = true;
+            textColor = foreground;
+            icon.setColorFilter(new PorterDuffColorFilter(foreground, PorterDuff.Mode.SRC_IN));
+            iconPaint.setColor(foreground);
+            arrowPaint.setColor(Theme.multAlpha(foreground, 0.85f));
+        }
+    }
+
+    // forkgram-classic: in static mode the whole row is the tap target (the pill is
+    // centered and narrow; the modern rect-only hit area left the sides dead).
+    private boolean isInsideTarget(MotionEvent event) {
+        if (staticMode) {
+            return event.getX() >= 0 && event.getX() <= getWidth() && event.getY() >= 0 && event.getY() <= getHeight();
+        }
+        return rect.contains(event.getX(), event.getY());
+    }
+
     @Override
     public boolean dispatchTouchEvent(MotionEvent event) {
-        final float alpha = Utilities.clamp01((currentHeight) / dp(21));
+        final float alpha = staticMode ? 1f : Utilities.clamp01((currentHeight) / dp(21));
         if (alpha <= 0) return false;
         if (event.getAction() == MotionEvent.ACTION_DOWN) {
-            bounce.setPressed(rect.contains(event.getX(), event.getY()));
+            bounce.setPressed(isInsideTarget(event));
         } else if (event.getAction() == MotionEvent.ACTION_MOVE && bounce.isPressed()) {
-            if (!rect.contains(event.getX(), event.getY())) {
+            if (!isInsideTarget(event)) {
                 bounce.setPressed(false);
             }
         } else if (event.getAction() == MotionEvent.ACTION_CANCEL) {
@@ -312,7 +360,7 @@ public class ProfileMusicView extends View {
     protected void onDraw(@NonNull Canvas canvas) {
         if (this.author == null || this.title == null) return;
 
-        final float alpha = Utilities.clamp01((currentHeight) / dp(21));
+        final float alpha = staticMode ? 1f : Utilities.clamp01((currentHeight) / dp(21));
         final float scale = bounce.getScale(0.02f);
         if (alpha <= 0) {
             if (glass != null) {
@@ -344,7 +392,12 @@ public class ProfileMusicView extends View {
         canvas.save();
         canvas.scale(scale, scale, rect.centerX(), getHeight() / 2f);
 
-        if (glass != null) {
+        if (staticMode) {
+            // A flat profile row has no avatar-derived button color or glass to sample.
+            // Use the profile surface and text colors, which also follow theme changes.
+            updateStaticPalette();
+            canvas.drawRoundRect(rect, rect.height() / 2f, rect.height() / 2f, backgroundPaint);
+        } else if (glass != null) {
             final float radius = rect.height() / 2f;
             if (glassRadius != radius) {
                 glassRadius = radius;

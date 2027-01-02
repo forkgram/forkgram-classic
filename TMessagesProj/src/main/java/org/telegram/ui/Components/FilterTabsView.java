@@ -158,10 +158,10 @@ public class FilterTabsView extends FrameLayout {
             if (c > 0) {
                 String counterText = String.format("%d", c);
                 int counterWidth = (int) Math.ceil(textCounterPaint.measureText(counterText));
-                int countWidth = Math.max(dp(TAB_COUNTER_HEIGHT - 10), counterWidth) + dp(10);
+                int countWidth = Math.max(counterMinContentWidth(), counterWidth) + dp(10);
                 counterResultWidth = countWidth + dp(-2);
             } else {
-                counterResultWidth = !isDefault && isEditing ? dp(TAB_COUNTER_HEIGHT - 5) : 0;
+                counterResultWidth = !isDefault && isEditing ? (textCounterPaint.getTextSize() <= dpf2(11f) ? dp(TAB_COUNTER_HEIGHT - 5) : counterHeight() - dp(5)) : 0;
             }
             width += counterResultWidth;
 
@@ -182,6 +182,39 @@ public class FilterTabsView extends FrameLayout {
     private static final float TAB_PADDING_WIDTH = 24;
     private static final float TAB_INTERNAL_PADDING = 12.5f;
     private static final float TAB_COUNTER_HEIGHT = 17.333f;
+
+    // [classic] #164: sizes are persisted independently; old defaults remain identical.
+    public static final String LABEL_FONT_SIZE = "folderLabelFontSize";
+    public static final String COUNTER_FONT_SIZE = "folderCounterFontSize";
+
+    public static int getLabelFontSize() {
+        return Math.max(12, Math.min(20, MessagesController.getGlobalMainSettings().getInt(LABEL_FONT_SIZE, 14)));
+    }
+
+    public static int getCounterFontSize() {
+        return Math.max(10, Math.min(18, MessagesController.getGlobalMainSettings().getInt(COUNTER_FONT_SIZE, 11)));
+    }
+
+    private int counterHeight() {
+        if (textCounterPaint.getTextSize() <= dpf2(11f)) {
+            return dp(TAB_COUNTER_HEIGHT);
+        }
+        Paint.FontMetrics fm = textCounterPaint.getFontMetrics();
+        return Math.max(dp(TAB_COUNTER_HEIGHT), (int) Math.ceil(fm.descent - fm.ascent + dp(5)));
+    }
+
+    private int counterMinContentWidth() {
+        return textCounterPaint.getTextSize() <= dpf2(11f)
+                ? dp(TAB_COUNTER_HEIGHT - 10) : counterHeight() - dp(10);
+    }
+
+    private int counterBaseline() {
+        if (textCounterPaint.getTextSize() == dpf2(11f)) {
+            return dp(12.5f);
+        }
+        Paint.FontMetrics fm = textCounterPaint.getFontMetrics();
+        return Math.round((counterHeight() - fm.ascent - fm.descent) / 2f);
+    }
 
     public class TabView extends View {
 
@@ -380,7 +413,7 @@ public class FilterTabsView extends FrameLayout {
                     counterText = String.format("%d", currentTab.counter);
                 }
                 counterWidth = (int) Math.ceil(textCounterPaint.measureText(counterText));
-                countWidth = (int) Math.max(dp(TAB_COUNTER_HEIGHT - 10), counterWidth) + dp(10);
+                countWidth = (int) Math.max(counterMinContentWidth(), counterWidth) + dp(10);
             } else {
                 counterText = null;
                 counterWidth = 0;
@@ -389,7 +422,7 @@ public class FilterTabsView extends FrameLayout {
 
 
             if (showRemove && (isEditing || editingStartAnimationProgress != 0)) {
-                countWidth = (int) (countWidth + (dp(TAB_COUNTER_HEIGHT) - countWidth) * editingStartAnimationProgress);
+                countWidth = (int) (countWidth + (counterHeight() - countWidth) * editingStartAnimationProgress);
             }
 
             tabCounterVisible = (countWidth != 0 && !animateCounterRemove) ? (counterText != null ? 1.0f : editingStartAnimationProgress) : 0;
@@ -479,7 +512,7 @@ public class FilterTabsView extends FrameLayout {
                 } else {
                     x = textX + titleWidth + dp(5);
                 }
-                int countTop = (getMeasuredHeight() - dp(TAB_COUNTER_HEIGHT)) / 2;
+                int countTop = (getMeasuredHeight() - counterHeight()) / 2;
 
                 if (showRemove && (isEditing || editingStartAnimationProgress != 0) && counterText == null) {
                     counterPaint.setAlpha((int) (editingStartAnimationProgress * 255));
@@ -492,22 +525,22 @@ public class FilterTabsView extends FrameLayout {
                 if (animateCounterReplace) {
                     counterWidth = animateFromCounterWidth * (1f - changeProgress) + counterWidth * changeProgress;
                 }
-                rect.set(x, countTop, x + w, countTop + dp(TAB_COUNTER_HEIGHT));
+                rect.set(x, countTop, x + w, countTop + counterHeight());
                 if (animateCounterEnter || animateCounterRemove) {
                     canvas.save();
                     float s = animateCounterEnter ? changeProgress : 1f - changeProgress;
                     canvas.scale(s, s, rect.centerX(), rect.centerY());
                 }
-                canvas.drawRoundRect(rect, 11.5f * AndroidUtilities.density, 11.5f * AndroidUtilities.density, counterPaint);
+                canvas.drawRoundRect(rect, counterHeight() / 2f, counterHeight() / 2f, counterPaint);
 
                 if (animateCounterReplace) {
                     float y = countTop;
                     if (inCounter != null) {
-                        y += (dp(TAB_COUNTER_HEIGHT) - (inCounter.getLineBottom(0) - inCounter.getLineTop(0))) / 2f;
+                        y += (counterHeight() - (inCounter.getLineBottom(0) - inCounter.getLineTop(0))) / 2f;
                     } else if (outCounter != null) {
-                        y += (dp(TAB_COUNTER_HEIGHT) - (outCounter.getLineBottom(0) - outCounter.getLineTop(0))) / 2f;
+                        y += (counterHeight() - (outCounter.getLineBottom(0) - outCounter.getLineTop(0))) / 2f;
                     } else if (stableCounter != null) {
-                        y += (dp(TAB_COUNTER_HEIGHT) - (stableCounter.getLineBottom(0) - stableCounter.getLineTop(0))) / 2f;
+                        y += (counterHeight() - (stableCounter.getLineBottom(0) - stableCounter.getLineTop(0))) / 2f;
                     }
                     y -= dp(0.5f);
 
@@ -543,7 +576,7 @@ public class FilterTabsView extends FrameLayout {
                         if (showRemove) {
                             textCounterPaint.setAlpha((int) (255 * (1.0f - editingStartAnimationProgress)));
                         }
-                        canvas.drawText(counterText, rect.left + (rect.width() - counterWidth) / 2, countTop + dp(12.5f), textCounterPaint);
+                        canvas.drawText(counterText, rect.left + (rect.width() - counterWidth) / 2, countTop + counterBaseline(), textCounterPaint);
                     }
                 }
 
@@ -640,14 +673,15 @@ public class FilterTabsView extends FrameLayout {
                             }
                         }
 
-                        int countOldWidth = (int) Math.ceil(Theme.dialogs_countTextPaint.measureText(oldStr));
+                        int countOldWidth = (int) Math.ceil(Math.max(textCounterPaint.measureText(oldStr),
+                                textCounterPaint.measureText(newStr)));
                         outCounter = new StaticLayout(oldSpannableStr, textCounterPaint, countOldWidth, Layout.Alignment.ALIGN_CENTER, 1.0f, 0.0f, false);
                         stableCounter = new StaticLayout(stableStr, textCounterPaint, countOldWidth, Layout.Alignment.ALIGN_CENTER, 1.0f, 0.0f, false);
                         inCounter = new StaticLayout(newSpannableStr, textCounterPaint, countOldWidth, Layout.Alignment.ALIGN_CENTER, 1.0f, 0.0f, false);
                     } else {
-                        int countOldWidth = (int) Math.ceil(Theme.dialogs_countTextPaint.measureText(oldStr));
+                        int countOldWidth = (int) Math.ceil(textCounterPaint.measureText(oldStr));
                         outCounter = new StaticLayout(oldStr, textCounterPaint, countOldWidth, Layout.Alignment.ALIGN_CENTER, 1.0f, 0.0f, false);
-                        int countNewWidth = (int) Math.ceil(Theme.dialogs_countTextPaint.measureText(newStr));
+                        int countNewWidth = (int) Math.ceil(textCounterPaint.measureText(newStr));
                         inCounter = new StaticLayout(newStr, textCounterPaint, countNewWidth, Layout.Alignment.ALIGN_CENTER, 1.0f, 0.0f, false);
                     }
                 }
@@ -659,7 +693,7 @@ public class FilterTabsView extends FrameLayout {
             if (currentTab.counter > 0) {
                 counterText = String.format("%d", currentTab.counter);
                 int counterWidth = (int) Math.ceil(textCounterPaint.measureText(counterText));
-                countWidth = Math.max(dp(TAB_COUNTER_HEIGHT - 10), counterWidth) + dp(10);
+                countWidth = Math.max(counterMinContentWidth(), counterWidth) + dp(10);
             } else {
                 countWidth = 0;
             }
@@ -921,17 +955,17 @@ public class FilterTabsView extends FrameLayout {
     public FilterTabsView(Context context, Theme.ResourcesProvider resourcesProvider) {
         super(context);
         this.resourcesProvider = resourcesProvider;
-        textCounterPaint.setTextSize(dpf2(11f));
+        textCounterPaint.setTextSize(dpf2(getCounterFontSize()));
         textCounterPaint.setTypeface(AndroidUtilities.bold());
-        textPaint.setTextSize(dpf2(14f));
+        textPaint.setTextSize(dpf2(getLabelFontSize()));
         textPaint.setTypeface(AndroidUtilities.bold());
         deletePaint.setStyle(Paint.Style.STROKE);
         deletePaint.setStrokeCap(Paint.Cap.ROUND);
         deletePaint.setStrokeWidth(dp(1.5f));
 
         selectorDrawable = new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT, null);
-        float rad = AndroidUtilities.dpf2(14);
-        selectorDrawable.setCornerRadii(new float[]{rad, rad, rad, rad, rad, rad, rad, rad});
+        float rad = AndroidUtilities.dpf2(3);
+        selectorDrawable.setCornerRadii(new float[]{rad, rad, rad, rad, 0, 0, 0, 0});
         selectorDrawable.setColor(Theme.getColor(tabLineColorKey, resourcesProvider));
 
         setHorizontalScrollBarEnabled(false);
@@ -1162,7 +1196,7 @@ public class FilterTabsView extends FrameLayout {
     }
 
     // "Show All Chats" banner under the tabs, in the same glass pill, while a tab shows only unread chats
-    public static final int TABS_HEIGHT_DP = 36;
+    public static final int TABS_HEIGHT_DP = 44;
     public static final int UNREAD_ONLY_BANNER_HEIGHT_DP = 48;
 
     private UnreadOnlyBanner unreadOnlyBanner;
@@ -1452,6 +1486,8 @@ public class FilterTabsView extends FrameLayout {
         return tabs.get(i);
     }
 
+    // [classic] #79: a tab's list position differs from its id (== filter index) once the "All Chats"
+    // tab is hidden, so callers that have an id must translate it instead of using it as a position.
     public int getTabPositionById(int id) {
         return idToPosition.get(id, -1);
     }
@@ -1654,9 +1690,8 @@ public class FilterTabsView extends FrameLayout {
 
             final float add = additionalTabWidth / 2f;
 
-            final int y = listView.getTop() + listView.getMeasuredHeight() / 2 - dp(14);
-            selectorDrawable.setBounds((int) (indicatorX - dp(TAB_INTERNAL_PADDING) - add), y, (int) (indicatorX + indicatorWidth + dp(TAB_INTERNAL_PADDING) + add), y + dp(28));
-            selectorDrawable.setAlpha(31);
+            selectorDrawable.setBounds((int) indicatorX, listView.getBottom() - AndroidUtilities.dpr(4), (int) (indicatorX + indicatorWidth), listView.getBottom());
+            selectorDrawable.setAlpha(255);
             selectorDrawable.draw(canvas);
             canvas.restore();
         }
@@ -1667,15 +1702,10 @@ public class FilterTabsView extends FrameLayout {
     @Override
     protected void onSizeChanged(int w, int h, int oldw, int oldh) {
         super.onSizeChanged(w, h, oldw, oldh);
-        clipPath.rewind();
-        clipPath.addRoundRect(dp(9), dp(9), w - dp(9), h - dp(9),
-            dp(16), dp(16), Path.Direction.CW);
     }
 
     @Override
     protected void dispatchDraw(@NonNull Canvas canvas) {
-        canvas.save();
-        canvas.clipPath(clipPath);
         super.dispatchDraw(canvas);
         if (unreadOnlyBannerProgress > 0 && unreadOnlyBanner != null) {
             final int wasAlpha = Theme.dividerPaint.getAlpha();
@@ -1684,7 +1714,6 @@ public class FilterTabsView extends FrameLayout {
             canvas.drawLine(dp(9), y, getMeasuredWidth() - dp(9), y, Theme.dividerPaint);
             Theme.dividerPaint.setAlpha(wasAlpha);
         }
-        canvas.restore();
     }
 
     public void updateColors() {
@@ -1694,6 +1723,10 @@ public class FilterTabsView extends FrameLayout {
         if (unreadOnlyBanner != null) {
             unreadOnlyBanner.updateColors();
         }
+        final int tabLineColor = Theme.getColor(tabLineColorKey, resourcesProvider);
+        selectorDrawable.setColors(new int[]{tabLineColor, tabLineColor});
+        listView.setSelectorDrawableColor(Theme.getColor(selectorColorKey, resourcesProvider));
+        listView.invalidateViews();
         invalidate();
     }
 
@@ -1888,7 +1921,7 @@ public class FilterTabsView extends FrameLayout {
                 invalidated = true;
                 requestLayout();
                 allTabsWidth = 0;
-                final FilterTabsView.Tab defaultTab = findDefaultTab();
+                final FilterTabsView.Tab defaultTab = findDefaultTab(); // [classic] #79: null when the All tab is hidden
                 if (defaultTab != null) {
                     defaultTab.setTitle(LocaleController.getString(R.string.FilterAllChats), null, false);
                 }
@@ -1924,7 +1957,7 @@ public class FilterTabsView extends FrameLayout {
                 adapter.notifyDataSetChanged();
             }
             allTabsWidth = 0;
-            final FilterTabsView.Tab defaultTab = findDefaultTab();
+            final FilterTabsView.Tab defaultTab = findDefaultTab(); // [classic] #79: null when the All tab is hidden
             if (defaultTab != null) {
                 defaultTab.setTitle(LocaleController.getString(R.string.FilterAllChats), null, false);
             }
